@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wend</title>
+  <link rel="stylesheet" href="./wend.css" />
+  <script type="module" src="./splash.ts"></script>
+</head>
+<body>
+  <main class="ledger splash">
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">◇</span><span>Wend</span></div>
+      <span class="edition-number" id="splash-day">Today's edition</span>
+    </header>
+    <section class="headline"><h1 id="splash-title">Today’s errand</h1></section>
+    <div class="splash-plate"><canvas id="splash-map" aria-label="Map of today’s village errand"></canvas></div>
+    <div class="splash-controls">
+      <p id="splash-count" role="status">Opening the village map…</p>
+      <button id="expand" type="button" class="primary" disabled>Walk today’s errand</button>
+    </div>
+    <p id="splash-preview" class="preview-note" hidden>Demo · Simulated village history</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f3ead4" />
+  <title>Wend · Today's errand</title>
+  <link rel="stylesheet" href="./wend.css" />
+  <script type="module" src="./game/index.ts"></script>
+</head>
+<body>
+  <main class="ledger">
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">◇</span><span>Wend</span></div>
+      <div class="masthead-right">
+        <span id="edition-number" class="edition-number">Today's edition</span>
+        <button type="button" class="plain" id="mute" aria-pressed="false">Sound on</button>
+      </div>
+    </header>
+    <p id="preview-note" class="preview-note" hidden>Demo · Simulated village history</p>
+    <section class="headline" aria-label="Today's errand">
+      <p id="edition-date" class="edition-date"></p>
+      <h1 id="errand">Today’s errand</h1>
+      <p id="weather" class="weather"></p>
+    </section>
+    <div class="layout">
+      <figure class="plate">
+        <canvas id="map" tabindex="0" aria-label="Village map. Start at A and draw to B. Use arrow keys to move and Backspace to undo. Q, E, Z and C move diagonally."></canvas>
+        <figcaption class="plate-caption">
+          <span id="from"><b>A</b> Start</span><span id="to"><b>B</b> Finish</span>
+          <span id="people" class="people"></span>
+        </figcaption>
+      </figure>
+      <aside class="field-notes">
+        <section id="draw-panel">
+          <p id="instruction">Opening the village map…</p>
+          <div class="times" id="times" hidden>
+            <div><span>Your route</span><strong id="estimate">0.00s</strong></div>
+            <div><span>Par</span><strong id="par">—</strong></div>
+          </div>
+          <div class="controls" id="controls" hidden>
+            <button id="walk" type="button" class="primary" disabled>Walk</button>
+            <button id="clear" type="button" class="plain">Reset line</button>
+          </div>
+          <button id="today-link" type="button" class="primary" hidden>Open today’s errand</button>
+        </section>
+        <section id="end-panel" hidden aria-labelledby="result-title">
+          <p id="stars" class="stars" aria-label="Stars"></p>
+          <h2 id="result-title">Walk recorded</h2>
+          <div class="times">
+            <div><span>Your time</span><strong id="result-time"></strong></div>
+            <div><span>Par</span><strong id="result-par"></strong></div>
+          </div>
+          <p id="comparison" hidden></p>
+          <p class="reveal-caption">Paths you all share wear in overnight.</p>
+          <p class="walk-legend"><span>━━ Player walks</span><span>━━ Villagers</span></p>
+          <dl class="streaks">
+            <div><dt>Your streak</dt><dd id="streak"></dd></div>
+            <div><dt>Village streak</dt><dd id="village-streak"></dd></div>
+          </dl>
+          <p id="credit" hidden></p>
+          <div class="controls">
+            <button id="share" type="button" class="primary">Share your walk</button>
+            <button id="flair" type="button" class="plain" hidden></button>
+          </div>
+        </section>
+        <section id="archive-panel" hidden>
+          <h2>Rewind the village</h2>
+          <p id="archive-label"></p>
+          <label for="archive-day" class="visually-hidden">Choose a village day</label>
+          <input type="range" id="archive-day" min="1" max="1" value="1" />
+          <div class="controls">
+            <button id="play-history" type="button" class="primary">Play time-lapse</button>
+            <button id="exit-history" type="button" class="plain">Back to the errand</button>
+          </div>
+        </section>
+        <p id="status" role="status" aria-live="polite"></p>
+        <div id="secondary" class="secondary" hidden>
+          <button type="button" class="plain" id="rewind">Rewind</button>
+          <button type="button" class="plain" id="community" hidden>Visit the village subreddit</button>
+        </div>
+        <details id="privacy" class="privacy" hidden>
+          <summary>Walk data</summary>
+          <p>Wend stores your route and stats in this subreddit. Replays show routes without usernames.</p>
+          <button type="button" id="forget" class="plain">Erase my walk history</button>
+          <button type="button" id="confirm-forget" class="plain" hidden>Confirm erasure</button>
+        </details>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
