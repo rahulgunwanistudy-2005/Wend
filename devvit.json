@@ -1,0 +1,71 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "wend",
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": {
+        "entry": "src/client/splash.html",
+        "height": "regular",
+        "inline": true
+      },
+      "game": {
+        "entry": "src/client/game.html"
+      }
+    }
+  },
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "permissions": {
+    "http": {
+      "enable": false
+    },
+    "redis": true,
+    "reddit": {
+      "enable": true,
+      "scope": "moderator",
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
+    },
+    "journeys": true
+  },
+  "triggers": {
+    "onAppInstall": "/internal/on/install",
+    "onCommentDelete": "/internal/on/comment-delete"
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-reset": {
+        "endpoint": "/internal/cron/reset",
+        "cron": "0 0 * * *"
+      },
+      "reconcile-edition": {
+        "endpoint": "/internal/cron/reset",
+        "cron": "7,22,37,52 * * * *"
+      }
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Open today’s Wend",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/today"
+      },
+      {
+        "label": "Remove Wend lane name from this reply",
+        "location": "comment",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/remove-name"
+      }
+    ]
+  },
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "vite build"
+  }
+}
