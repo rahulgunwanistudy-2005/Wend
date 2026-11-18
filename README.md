@@ -2,6 +2,8 @@
 
 ![Thirty simulated editions of Wend](docs/assets/rewind-simulation.gif)
 
+**Try the demo:** https://wend-demo.onrender.com (simulated, labelled village history; the real game runs inside Reddit).
+
 Wend is a daily walking puzzle for Reddit communities. Draw a route across today's village, compare it with par, and see where everyone walked. At midnight UTC, the places people cross grow into paths, lanes, and sometimes bridges. Each subreddit grows its own village.
 
 ## Play
