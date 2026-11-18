@@ -1,0 +1,14 @@
+# Standalone Wend demo (simulated, labelled history). The real game runs on Reddit via Devvit.
+services:
+  - type: web
+    runtime: static
+    name: wend-demo
+    buildCommand: npm ci && npm run preview
+    staticPublishPath: dist/preview
+    envVars:
+      - key: NODE_VERSION
+        value: 24.19.0
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
