@@ -5,6 +5,8 @@ import { AREA, HEIGHT, WIDTH, inBounds, tileAt, xy, type Edition, type Landmark,
 const cell = 28;
 const w = cell * WIDTH;
 const h = cell * HEIGHT;
+// Draw at twice the layout size so ink stays sharp on 2x and 3x phone screens.
+const RESOLUTION = 2;
 const ink = '#414b30';
 const accent = '#913d25';
 const paper = '#f4ead0';
@@ -218,9 +220,11 @@ export interface Marks {
 export function createMap(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!;
   const base = document.createElement('canvas');
-  base.width = canvas.width = w;
-  base.height = canvas.height = h;
+  base.width = canvas.width = w * RESOLUTION;
+  base.height = canvas.height = h * RESOLUTION;
   const background = base.getContext('2d')!;
+  ctx.setTransform(RESOLUTION, 0, 0, RESOLUTION, 0, 0);
+  background.setTransform(RESOLUTION, 0, 0, RESOLUTION, 0, 0);
   let active: Edition | undefined;
 
   function stroke(route: readonly number[], color: string, width: number, dash: number[] = []) {
@@ -257,7 +261,7 @@ export function createMap(canvas: HTMLCanvasElement) {
       this.draw();
     },
     draw(marks: Marks = {}) {
-      ctx.drawImage(base, 0, 0);
+      ctx.drawImage(base, 0, 0, w, h);
       if (!active) return;
       if (marks.heat) {
         for (let tile = 0; tile < AREA; tile++) {

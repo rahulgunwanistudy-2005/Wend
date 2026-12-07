@@ -28,7 +28,7 @@ void Promise.all([api.today(), host]).then(([today, reddit]) => {
   if (today.walk && !today.closed) expand.textContent = 'See your walk';
   expand.disabled = false;
   expand.addEventListener('click', (event) => {
-    if (preview) location.href = './game.html';
+    if (preview) location.href = `./game.html${location.search}`;
     else reddit?.requestExpandedMode(event, 'game');
   });
 }).catch(() => {

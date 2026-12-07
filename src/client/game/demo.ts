@@ -6,10 +6,14 @@ import { AREA, type Walk } from '../../shared/engine/types';
 import { villagers } from '../../shared/engine/villagers';
 import type { Ghosts, Today } from '../../shared/protocol';
 
-const days = 12;
-const { world, archive } = simulate('wend-demo', days, 36);
+// ?days=N (1–40) picks how far the simulated village has grown, and ?seed=name
+// grows a different village, the way each subreddit's seed does on Reddit.
+const params = new URLSearchParams(location.search);
+const days = Math.min(40, Math.max(1, Number.parseInt(params.get('days') ?? '', 10) || 12));
+const seed = (params.get('seed') ?? '').replace(/[^\w-]/g, '').slice(0, 40) || 'wend-demo';
+const { world, archive } = simulate(seed, days, 36);
 const edition = archive.at(-1)!;
-const savedKey = 'wend-demo-walk';
+const savedKey = `wend-demo-walk:${seed}:${days}`;
 const staged = syntheticWalks(world, edition, 24);
 let walk: Walk | null = null;
 try { walk = JSON.parse(localStorage.getItem(savedKey) ?? 'null') as Walk | null; } catch { /* Preview still works. */ }
