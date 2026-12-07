@@ -1,0 +1,10 @@
+This is Wend, a daily walking puzzle for Reddit. Every walk your subreddit takes wears into its own village.
+Today's errand is Well to Gate. Drag one line. Worn paths are faster than grass.
+Walk it. The server rechecks every step, so every time is fair.
+Then today's other walks appear.
+At midnight, ground that many people crossed becomes a path. Busy paths become lanes, quiet ground grows back, and busy fords become bridges.
+When a lane forms, Wend asks in the comments. The top-voted reply names it on the map.
+Blaze a new line first, and if others follow, you earn Trailblazer flair.
+In a simulated month, a quarter of footsteps used worn ground in week one. By week four, nearly nine in ten.
+Every subreddit grows a different village.
+Wend. Every walk leaves a trace.

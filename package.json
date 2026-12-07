@@ -15,7 +15,8 @@
     "login": "npx devvit@latest login",
     "playtest": "npx devvit@latest playtest",
     "simulate": "vite-node --config vite.simulation.config.ts scripts/simulate.ts --",
-    "preview": "node scripts/preview.mjs"
+    "preview": "node scripts/preview.mjs",
+    "video": "bash scripts/video/make.sh"
   },
   "dependencies": {
     "@devvit/analytics": "0.15.4",
@@ -31,6 +32,7 @@
     "esbuild": "0.28.1",
     "eslint": "9.39.5",
     "fast-check": "4.10.3",
+    "playwright": "1.56.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.64.0",
     "vite": "7.3.6",

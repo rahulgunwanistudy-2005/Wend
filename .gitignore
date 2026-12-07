@@ -6,3 +6,4 @@ sim/
 .env.*
 .DS_Store
 .claude/
+media/
