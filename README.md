@@ -1,10 +1,12 @@
-# Wend
+# Wend: one line a day, and your subreddit wears its own paths
 
 ![Thirty simulated editions of Wend](docs/assets/rewind-simulation.gif)
 
-**Try the demo:** https://wend-demo.onrender.com (simulated, labelled village history; the real game runs inside Reddit).
+**Try the demo, no account needed:** https://wend-demo.onrender.com (simulated, labelled village history; the real game runs inside Reddit).
 
-Wend is a daily walking puzzle for Reddit communities. Draw a route across today's village, compare it with par, and see where everyone walked. At midnight UTC, the places people cross grow into paths, lanes, and sometimes bridges. Each subreddit grows its own village.
+Wend is a daily walking puzzle for Reddit communities. Draw one line for today's errand, compare it with par, and see where everyone else walked. At midnight UTC, the ground people crossed most wears into paths, lanes and footbridges, and the top-voted reply names each new lane. Each subreddit grows its own village.
+
+In a simulated month with 36 walkers a day, footsteps on worn ground rose from 27% in week one to 89% in week four. [Gallery](docs/gallery) · [Devpost write-up and video script](docs/SUBMISSION.md)
 
 ## Play
 
@@ -28,7 +30,7 @@ npm run verify
 npm run simulate -- --days 30 --players 40
 ```
 
-`npm run preview` builds the standalone demo into `dist/preview`. Open `dist/preview/index.html` directly or serve the folder as a static site; `render.yaml` deploys it to Render. The demo uses labelled simulated history, stores its walk and sound setting in local browser storage, and makes no network requests.
+`npm run preview` builds the standalone demo into `dist/preview`. Add `?days=1` to `?days=40` or `?seed=any-name` to the demo URL to view another day or village. `npm run video` records the sub-60-second video from the demo (see [SUBMISSION.md](docs/SUBMISSION.md)). Open `dist/preview/index.html` directly or serve the folder as a static site; `render.yaml` deploys it to Render. The demo uses labelled simulated history, stores its walk and sound setting in local browser storage, and makes no network requests.
 
 `npm test` runs 17 tests: engine unit tests, fast-check properties (no valid route beats par; malformed routes are always rejected), and Hono route tests against an in-memory Redis double covering one scored walk per player, idempotent nightly resets, Reddit write recovery and lane naming.
 
