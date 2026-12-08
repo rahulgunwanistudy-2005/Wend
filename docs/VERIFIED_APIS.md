@@ -21,7 +21,7 @@ The implementation uses the installed Devvit 0.15.4 declarations (upgraded from 
 
 ## Live release checklist
 
-1. Rahul signs into Devvit and confirms the app name. Check if `wend` is available before registering it. [Playtest guide](https://developers.reddit.com/docs/guides/tools/playtest).
+1. Done Dec 8: signed in as the app owner; `wend` was taken, so the app is registered as `playwend` (players still see "Wend"). [Playtest guide](https://developers.reddit.com/docs/guides/tools/playtest).
 2. Install in the private test subreddit and verify that the Day 1 post appears once. Open it in the feed and expand it from the button.
 3. Play one valid round, confirm par reads Hidden until the walk, attempt a duplicate, and compare the live estimate with the returned time. Test touch on iOS and Android, keyboard on web, and reduced motion. Observe five first-time players without coaching.
 4. Confirm the midnight reset and a second manual run produce one new post and preserve the old snapshot. Let one reset cross a Monday and check the new valley, the archived Sunday and Pathfinder credit. Verify ghost replay on several real routes.

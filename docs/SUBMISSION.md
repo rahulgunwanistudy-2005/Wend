@@ -85,7 +85,7 @@ Run the private Reddit playtest on web, iOS and Android, and watch five new play
 
 - Demo: https://wend-demo.onrender.com
 - Code: https://github.com/rahulgunwanistudy-2005/Wend
-- Reddit app listing and demo post: add once the app is uploaded
+- Reddit app: https://developers.reddit.com/apps/playwend (playtest in r/playwend_dev); add the demo post link
 
 ---
 
