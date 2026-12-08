@@ -48,7 +48,7 @@ function fixture() {
   }
   const as = (user: string, name: string) => { ctx.user = user; ctx.name = name; };
   return {
-    ctx, reddit, get, post, today, ghosts, parRoute, slowRoute, as,
+    ctx, reddit, get, post, today, ghosts, parRoute, slowRoute, as, store,
     tomorrow() { time += 86_400_000; },
     later(ms: number) { time += ms; },
   };
@@ -105,6 +105,31 @@ describe('Wend app', () => {
     const board = await ghosts();
     expect(board).toMatchObject({ par: 0, best: '', leader: null, people: [], heat: '' });
     expect(board.leaders).toHaveLength(1);
+  });
+
+  it('rebuilds a round left open by an older version, clearing runs that no longer fit it', async () => {
+    const { today, parRoute, post, store } = fixture();
+    const first = await today();
+    await post('/api/walk', { day: 1, route: parRoute(first) });
+    // Make the stored state look like an older install: no version tags, no powers, a different round.
+    const raw = async (key: string) => JSON.parse((await store.get(key))!);
+    const meta = await raw('village');
+    const edition = await raw('edition:1');
+    delete meta.engine;
+    delete edition.errand.engine;
+    delete edition.errand.powers;
+    edition.errand.parcels = edition.errand.parcels.slice(0, 2);
+    await store.atomic([], async () => [undefined, [['village', JSON.stringify(meta)], ['edition:1', JSON.stringify(edition)]]]);
+    expect((await post('/api/walk', { day: 1, route: parRoute(first) })).status).toBe(409);
+    const rebuilt = await today();
+    expect(rebuilt.edition.errand.engine).toBe(2);
+    expect(rebuilt.edition.errand.powers?.length).toBeGreaterThan(0);
+    expect(rebuilt.edition.errand.parcels).toEqual(first.edition.errand.parcels);
+    expect(rebuilt.walk).toBeNull();
+    expect(rebuilt.players).toBe(0);
+    await post('/api/walk', { day: 1, route: parRoute(rebuilt) });
+    expect((await today()).stats).toMatchObject({ total: 1, streak: 1 });
+    expect((await today()).walk?.stars).toBe(3);
   });
 
   it('locks in every finished run and keeps the player’s best', async () => {

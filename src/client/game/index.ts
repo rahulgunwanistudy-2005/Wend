@@ -1,12 +1,11 @@
 import { WEEKDAYS } from '../../shared/engine/calendar';
 import { boardFor } from '../../shared/engine/costs';
 import { Runner, type Task } from '../../shared/engine/delivery';
-import { NEW_TODAY, POWERS } from '../../shared/engine/errand';
+import { ENGINE, NEW_TODAY, POWERS } from '../../shared/engine/errand';
 import { decodeRoute } from '../../shared/engine/route';
 import { unpack } from '../../shared/engine/snapshot';
 import { VALLEY_KINDS, generateWorld, shortName } from '../../shared/engine/terrain';
 import type { Edition, Stats, Walk, World } from '../../shared/engine/types';
-import { villagers } from '../../shared/engine/villagers';
 import type { Attempt, Ghosts, Leader } from '../../shared/protocol';
 import { api, navigate, preview } from './api';
 import { sounds } from './audio';
@@ -80,9 +79,9 @@ async function start() {
   let boardTab: 'today' | 'week' = 'today';
   let lastSent = '';
   const firstDay = edition.day === 1 || edition.weekday === 0;
-  const earlyVillagers = firstDay ? villagers(world, tier, errand, edition.day) : undefined;
   const route = () => drawing?.route() ?? [errand.start];
-  let marks: Marks = { route: [errand.start], villagers: earlyVillagers };
+  // No other lines on the map while the round is open: only yours.
+  let marks: Marks = { route: [errand.start] };
   let historyToken = 0;
   let animationToken = 0;
   let historyRunning = false;
@@ -135,7 +134,7 @@ async function start() {
   function paint(stopped = false) {
     const tiles = route();
     const runner = walk(board, task, tiles);
-    marks = { route: tiles, status: runner.status, taken: runner.taken, villagers: tiles.length > 1 ? undefined : earlyVillagers };
+    marks = { route: tiles, status: runner.status, taken: runner.taken };
     map.draw(marks);
     chips(runner.status, runner.taken);
     if (stopped && runner.stops.length) {
@@ -182,9 +181,10 @@ async function start() {
     set('result-time', seconds(attempt.time));
     set('result-stars', starText(attempt.stars));
     element('result-stars').setAttribute('aria-label', `${attempt.stars} of 3 stars`);
+    const runs = attempt.walk.tries ?? 1;
     const verdict = attempt.improved
-      ? (attempt.walk.tries ?? 1) > 1 ? 'New best!' : 'Locked in.'
-      : `Your best is still ${seconds(attempt.walk.time)}.`;
+      ? `${runs > 1 ? 'New best!' : 'Locked in as your best.'} Run ${runs} today.`
+      : `Run ${runs} today. Your best is still ${seconds(attempt.walk.time)} ${starText(attempt.walk.stars)}.`;
     set('result-note', `${verdict} ${starNote(attempt.stars)}`);
     set('instruction', '');
     show('result');
@@ -387,6 +387,7 @@ async function start() {
   void journeys.ready();
   void document.fonts.ready.then(() => { drawEdition(edition); map.draw(marks); });
   show('preview-note', preview);
+  set('build', `Round engine ${errand.engine ?? 1} · client ${ENGINE}`);
   if (today.closed) {
     presentClosed();
   } else if (!today.signedIn) {

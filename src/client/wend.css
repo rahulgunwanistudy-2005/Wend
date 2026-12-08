@@ -159,6 +159,7 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 7 / 6; backgro
 }
 .sheet-card h2 { font-size: 1.8rem; margin-bottom: 6px; }
 .sheet-card p { margin: 0 0 10px; }
+.sheet-card .build { font-size: .74rem; color: var(--secondary); }
 
 @media (min-width: 820px) {
   .game { padding-inline: 24px; }

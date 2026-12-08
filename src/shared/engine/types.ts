@@ -67,6 +67,8 @@ export interface Errand {
   rules: Rules;
   // Older editions have none.
   powers?: Power[];
+  // The round generator that built this errand (see ENGINE in errand.ts).
+  engine?: number;
   weather: Weather;
   // Hidden from players until they have walked: the exact best time and route.
   par: number;

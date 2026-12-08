@@ -72,7 +72,10 @@ export function memoryStore(): Store {
         const [result, writes] = await read();
         for (const [key, value, field] of writes) {
           if (value === undefined) {
-            if (field === undefined) values.delete(key);
+            if (field === undefined) {
+              values.delete(key);
+              maps.delete(key);
+            }
             else maps.get(key)?.delete(field);
           } else if (field === undefined) values.set(key, value);
           else {

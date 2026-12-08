@@ -62,6 +62,10 @@ export function planFor(_day: number, date: string) {
   return WEEK[weekdayOf(date)];
 }
 
+// Bumped whenever round generation changes, so a round that is still open
+// when a new version installs can be rebuilt with the new rules.
+export const ENGINE = 2;
+
 export function errandFor(world: World, tiers: ArrayLike<number>, date: string, day: number, previous?: Errand): Errand {
   const weather = weatherFor(world.seed, date, day);
   const plan = planFor(day, date);
@@ -133,5 +137,5 @@ export function errandFor(world: World, tiers: ArrayLike<number>, date: string, 
     }
   }
   if (!best) throw new Error('Village has no reachable errand');
-  return best;
+  return { ...best, engine: ENGINE };
 }

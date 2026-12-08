@@ -6,6 +6,7 @@ import { pack, unpack } from '../../shared/engine/snapshot';
 import { generateWorld } from '../../shared/engine/terrain';
 import { AREA, type Edition, type Lane, type Stats, type Valley, type Walk } from '../../shared/engine/types';
 import { advanceVillage, foundingDay } from '../../shared/engine/village';
+import { ENGINE, errandFor } from '../../shared/engine/errand';
 import { villagers } from '../../shared/engine/villagers';
 import { selectName, type Nomination } from './names';
 import type { Store, Write } from './store';
@@ -21,7 +22,8 @@ const claimKey = (scope: string) => `reddit:${scope}`;
 const removedKey = (lane: string) => `lane-removed:${lane}`;
 const ghostKey = (day: number) => `ghosts:${day}`;
 
-interface Meta { day: number; date: string; sealed: boolean; wear: string }
+// engine: the round generator of the current day's round; older rounds are rebuilt while open.
+interface Meta { day: number; date: string; sealed: boolean; wear: string; engine?: number }
 type Kind = 'trails' | 'names' | 'pathfinders';
 interface Credit { user: string; kind: Kind }
 interface Entry { id: string; time: number; at: number; name?: string; route: string }
@@ -51,13 +53,33 @@ export function villageService(store: Store, seed: string, now: () => number = D
   const civilDay = () => utcDate(now());
   async function init() {
     const existing = json<Meta>(await store.get(metaKey));
-    if (existing) return existing;
+    if (existing) return existing.engine === ENGINE || existing.sealed || existing.date !== civilDay() ? existing : upgrade();
     return store.atomic([metaKey], async () => {
       const current = json<Meta>(await store.get(metaKey));
       if (current) return [current, []];
       const { edition, wear } = foundingDay(seed, civilDay());
-      const meta: Meta = { day: 1, date: edition.date, sealed: false, wear };
+      const meta: Meta = { day: 1, date: edition.date, sealed: false, wear, engine: ENGINE };
       return [meta, [write(metaKey, meta), write(editionKey(1), edition), write(valleysKey, [edition.valley])]];
+    });
+  }
+
+  // A round still open when a new version installs is rebuilt with the new
+  // generator (same valley and roads). Runs on the old round no longer fit it,
+  // so they are cleared; players' day counts are not counted twice.
+  async function upgrade() {
+    return store.atomic<Meta>([metaKey], async () => {
+      const meta = json<Meta>(await store.get(metaKey))!;
+      if (meta.engine === ENGINE || meta.sealed || meta.date !== civilDay()) return [meta, []];
+      const current = json<Edition>(await store.get(editionKey(meta.day)))!;
+      const previous = meta.day > 1 ? json<Edition>(await store.get(editionKey(meta.day - 1))) : undefined;
+      const sameValley = previous?.valley.monday === current.valley.monday ? previous?.errand : undefined;
+      const errand = errandFor(worldOf(current), unpack(current.tiers), current.date, current.day, sameValley);
+      const next: Meta = { ...meta, engine: ENGINE };
+      const writes: Write[] = [write(editionKey(meta.day), { ...current, errand }), write(metaKey, next)];
+      // The same round built again (only the version tag differs) keeps its runs.
+      const same = JSON.stringify({ ...current.errand, engine: ENGINE }) === JSON.stringify(errand);
+      if (!same) writes.push([routesKey(meta.day), undefined], [bestKey(meta.day), undefined], [ghostKey(meta.day), undefined]);
+      return [next, writes];
     });
   }
 
@@ -93,8 +115,12 @@ export function villageService(store: Store, seed: string, now: () => number = D
     const time = trip.time;
 
     type Submission = { error: string } | Attempt;
+    await init();
     return store.atomic<Submission>([metaKey, usersKey, routesKey(day), bestKey(day)], async () => {
-      const meta = await init();
+      const meta = json<Meta>(await store.get(metaKey))!;
+      // The round may have been rebuilt since this route was drawn.
+      const fresh = await edition(day);
+      if (fresh?.errand.engine !== errand.engine) return [{ error: 'Today’s round was just updated. Reopen it to play the new round.' }, []];
       const before = await stats(user);
       const existing = await walk(day, user);
       if (meta.day !== day || meta.sealed || meta.date !== civilDay()) {
@@ -106,7 +132,7 @@ export function villageService(store: Store, seed: string, now: () => number = D
       const entry: Walk = improved
         ? { route: encodeRoute(tiles), time, stars: score, at: now(), name, tries }
         : { ...existing, tries };
-      const after: Stats = existing ? { ...before } : {
+      const after: Stats = existing || before.lastDay === day ? { ...before } : {
         ...before, total: before.total + 1, lastDay: day,
         streak: before.lastDay === day - 1 ? before.streak + 1 : 1,
       };
@@ -252,7 +278,7 @@ export function villageService(store: Store, seed: string, now: () => number = D
         score[kind] = (score[kind] ?? 0) + 1;
         ledger.set(user, score);
       }
-      const next: Meta = { day: output.day, date: output.date, wear, sealed: false };
+      const next: Meta = { day: output.day, date: output.date, wear, sealed: false, engine: ENGINE };
       return [true, [
         write(metaKey, next), write(editionKey(output.day), output),
         ...additions, ...Array.from(ledger, ([user, score]) => write(usersKey, score, user)),

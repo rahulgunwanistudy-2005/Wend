@@ -1,8 +1,6 @@
 import { WEEKDAYS } from '../shared/engine/calendar';
 import { NEW_TODAY } from '../shared/engine/errand';
 import { VALLEY_KINDS } from '../shared/engine/terrain';
-import { villagers } from '../shared/engine/villagers';
-import { unpack } from '../shared/engine/snapshot';
 import { api, host, preview } from './game/api';
 import { createMap } from './game/render';
 
@@ -14,10 +12,9 @@ void Promise.all([api.today(), host]).then(([today, reddit]) => {
   const { edition } = today;
   const world = today.world;
   const first = edition.day === 1 || edition.weekday === 0;
-  const early = first ? villagers(world, unpack(edition.tiers), edition.errand, edition.day) : undefined;
   const render = () => {
     map.set(world, edition);
-    map.draw({ villagers: early });
+    map.draw({});
   };
   render();
   void document.fonts.ready.then(render);
@@ -34,7 +31,10 @@ void Promise.all([api.today(), host]).then(([today, reddit]) => {
   const best = today.leader !== null && Number.isFinite(today.leader) ? ` · best ${(today.leader / 100).toFixed(2)}s` : '';
   count.textContent = `${walkers} ${preview ? 'simulated ' : ''}${walkers === 1 ? 'walker' : 'walkers'}${best}`;
   if (today.closed) expand.textContent = 'View this round';
-  if (today.walk && !today.closed) expand.textContent = 'See your round';
+  if (today.walk && !today.closed) {
+    expand.textContent = 'Beat your best';
+    count.textContent += ` · your best ${(today.walk.time / 100).toFixed(2)}s`;
+  }
   expand.disabled = false;
   expand.addEventListener('click', (event) => {
     if (preview) location.href = `./game.html${location.search}`;
