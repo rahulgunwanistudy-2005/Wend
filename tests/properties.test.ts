@@ -11,6 +11,7 @@ import { AREA, ROUTE_LIMIT, type Edition } from '../src/shared/engine/types';
 // A lived-in week, so worn paths, bridges, the ferry, hillsides, opening hours
 // and the carry limit all take part in scoring.
 const { archive } = simulate('t5_lived', 9, 30);
+// Every day of the week has powers on the map, so random routes take them too.
 const cases = archive.slice(1).map((edition: Edition) => {
   const world = generateWorld('t5_lived', edition.valley);
   return { edition, board: boardFor(world, unpack(edition.tiers), edition.errand.weather, edition.errand.rules) };
@@ -24,11 +25,12 @@ function randomRoute(board: Board, edition: Edition, choices: number[]) {
   let next = 0;
   const choose = (count: number) => choices[next++ % choices.length] % count;
   while (!runner.finished && runner.route.length < ROUTE_LIMIT - 1) {
-    const targets = runner.targets();
+    // Powers count as places worth visiting too.
+    const targets = [...runner.targets(), ...runner.powersLeft];
     const target = targets[choose(targets.length)];
     const seen = new Set([runner.tile]);
     while (runner.tile !== target && runner.route.length < ROUTE_LIMIT - 1) {
-      const options = neighbors(board, runner.tile).map(([tile]) => tile).filter((tile) => !seen.has(tile))
+      const options = neighbors(runner.ground, runner.tile).map(([tile]) => tile).filter((tile) => !seen.has(tile))
         .sort((a, b) => distance(a, target) - distance(b, target)).slice(0, 3);
       if (!options.length) return runner.route;
       const step = options[choose(options.length)];

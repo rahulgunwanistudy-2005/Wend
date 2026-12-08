@@ -1,5 +1,5 @@
-import type { Edition, Stats, Walk } from '../../shared/engine/types';
-import type { Ghosts, Today } from '../../shared/protocol';
+import type { Edition } from '../../shared/engine/types';
+import type { Attempt, Ghosts, Today } from '../../shared/protocol';
 
 declare global { interface Window { WEND_DEMO?: boolean } }
 
@@ -26,12 +26,11 @@ const local = () => import('./demo').then(({ demo }) => demo);
 export const api = {
   today: () => preview ? local().then((demo) => demo.today()) : request<Today>('/api/today'),
   walk: (day: number, route: number[]) => preview ? local().then((demo) => demo.submit(route)) :
-    request<{ walk: Walk; stats: Stats }>('/api/walk', 'POST', { day, route }),
+    request<Attempt>('/api/walk', 'POST', { day, route }),
   ghosts: () => preview ? local().then((demo) => demo.ghosts()) : request<Ghosts>('/api/ghosts'),
   rewind: (day: number) => preview ? local().then((demo) => demo.edition(day)) : request<Edition>(`/api/rewind?day=${day}`),
   share: () => request<{ url: string }>('/api/share', 'POST'),
   flair: () => request<{ text: string }>('/api/flair', 'POST'),
-  forget: () => preview ? local().then((demo) => demo.forget()) : request<{ erased: boolean }>('/api/forget', 'POST'),
 };
 
 export async function navigate(url: string) {

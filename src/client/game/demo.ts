@@ -1,12 +1,12 @@
 import { boardFor } from '../../shared/engine/costs';
 import { walkRoute } from '../../shared/engine/delivery';
 import { decodeRoute, encodeRoute, stars } from '../../shared/engine/route';
-import { pack, unpack } from '../../shared/engine/snapshot';
+import { unpack } from '../../shared/engine/snapshot';
 import { simulate, syntheticWalks } from '../../shared/engine/simulate';
 import { generateWorld } from '../../shared/engine/terrain';
-import { AREA, type Edition, type Walk } from '../../shared/engine/types';
+import type { Edition, Walk } from '../../shared/engine/types';
 import { villagers } from '../../shared/engine/villagers';
-import type { Ghosts, Leader, Today } from '../../shared/protocol';
+import type { Attempt, Ghosts, Leader, Today } from '../../shared/protocol';
 
 // ?days=N (1–40) picks how far the simulated history runs, and ?seed=name
 // grows different valleys, the way each subreddit's seed does on Reddit.
@@ -16,7 +16,7 @@ const seed = (params.get('seed') ?? '').replace(/[^\w-]/g, '').slice(0, 40) || '
 const { archive } = simulate(seed, days, 24);
 const edition = archive.at(-1)!;
 const world = generateWorld(seed, edition.valley);
-const savedKey = `wend-demo-round:v2:${seed}:${days}`;
+const savedKey = `wend-demo-round:v3:${seed}:${days}`;
 const staged = syntheticWalks(seed, edition, 24);
 const label = (index: number) => `Simulated walker ${String(index + 1).padStart(2, '0')}`;
 let walk: Walk | null = null;
@@ -35,31 +35,28 @@ export const demo = {
   today(): Today {
     const times = Object.values(staged).map((entry) => entry.time);
     return {
-      seed, edition: hide(edition, Boolean(walk)), world, currentDay: days, players: times.length + Number(Boolean(walk)),
+      seed, edition: hide(edition, false), world, currentDay: days, players: times.length + Number(Boolean(walk)),
       leader: Math.min(...times, walk?.time ?? Infinity),
       signedIn: true, walk,
       stats: { streak: walk ? 1 : 0, lastDay: days, total: walk ? 1 : 0, trails: 0, names: 0, perfects: Number(walk?.time === edition.errand.par) },
       naming: null, todayPost: null, closed: false,
     };
   },
-  submit(route: number[]) {
+  submit(route: number[]): Attempt {
     const { errand } = edition;
     const trip = walkRoute(scoreboard, errand, route);
     if (!trip) throw new Error('Deliver every parcel, then finish at B, with one connected line.');
-    walk = { route: encodeRoute(route), time: trip.time, stars: stars(trip.time, errand.par), at: Date.now() };
+    const score = stars(trip.time, errand.par);
+    const tries = (walk?.tries ?? 0) + 1;
+    const improved = !walk || trip.time < walk.time;
+    walk = improved ? { route: encodeRoute(route), time: trip.time, stars: score, at: Date.now(), tries } : { ...walk!, tries };
     try { localStorage.setItem(savedKey, JSON.stringify(walk)); } catch { /* The current page still works. */ }
-    return { walk, stats: this.today().stats };
+    return { walk, stats: this.today().stats, time: trip.time, stars: score, improved };
   },
   ghosts(): Ghosts {
-    const heat = new Uint8Array(AREA);
     const sample = Object.values(staged);
-    for (const entry of sample) {
-      for (const tile of decodeRoute(entry.route)?.slice(1, -1) ?? []) {
-        heat[tile] = Math.min(255, heat[tile] + Math.round(255 / sample.length));
-      }
-    }
     const current = walk;
-    const { par, best } = edition.errand;
+    const { par } = edition.errand;
     const entries = sample.map((entry, i) => ({ ...entry, name: label(i), you: false }));
     if (current) entries.push({ ...current, name: 'You', you: true });
     entries.sort((a, b) => a.time - b.time || a.at - b.at);
@@ -77,22 +74,18 @@ export const demo = {
       });
     }
     if (current) totals.set('You', { name: 'You', time: current.time, stars: current.stars, points: points(current.time, par), days: 1, you: true });
+    // The round is still open in the demo, so routes, heat and par stay hidden.
     return {
-      people: sample.map(({ route }) => route),
+      people: [],
       villagers: villagers(world, unpack(edition.tiers), edition.errand, edition.day).filter((route) => route.length > 1).map(encodeRoute),
-      heat: pack(heat),
+      heat: '',
       fasterThan: current ? Math.round(100 * sample.filter((value) => value.time > current.time).length / sample.length) : null,
-      best, par, leader: entries[0]?.route ?? null,
+      best: '', par: 0, leader: null,
       leaders: entries.slice(0, 10).map(({ name, time, you }) => ({ name, time, stars: stars(time, par), you })),
       rank: current ? entries.findIndex((entry) => entry.you) + 1 : null,
       walkers: entries.length,
       weekly: [...totals.values()].sort((a, b) => b.points! - a.points!).slice(0, 10),
     };
   },
-  edition: (day: number) => hide(archive[day - 1], day !== days || Boolean(walk)),
-  forget() {
-    walk = null;
-    try { localStorage.removeItem(savedKey); } catch { /* The current page still works. */ }
-    return { erased: true };
-  },
+  edition: (day: number) => hide(archive[day - 1], day !== days),
 };

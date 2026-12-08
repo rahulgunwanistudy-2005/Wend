@@ -9,83 +9,71 @@
   <script type="module" src="./game/index.ts"></script>
 </head>
 <body>
-  <main class="ledger">
-    <header class="masthead">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">◇</span><span>Wend</span></div>
-      <div class="masthead-right">
-        <span id="edition-number" class="edition-number">Today's round</span>
-        <button type="button" class="plain" id="mute" aria-pressed="false">Sound on</button>
+  <main class="game">
+    <header class="bar">
+      <span class="brand"><span class="brand-mark" aria-hidden="true">◇</span>Wend</span>
+      <h1 id="title" class="title">Today’s round</h1>
+      <div class="bar-actions">
+        <button type="button" class="icon" id="mute" aria-pressed="false" aria-label="Sound on">♪</button>
+        <button type="button" class="icon" id="menu" aria-expanded="false" aria-controls="menu-sheet" aria-label="More">⋯</button>
       </div>
     </header>
-    <p id="preview-note" class="preview-note" hidden>Demo · Simulated village history and walkers</p>
-    <section class="headline" aria-label="Today's round">
-      <p id="edition-date" class="edition-date"></p>
-      <h1 id="errand">Today’s round</h1>
-      <p id="weather" class="weather"></p>
-    </section>
-    <aside id="rule" class="rule" hidden>
-      <p class="rule-kicker">New today</p>
-      <p><strong id="rule-title"></strong> <span id="rule-text"></span></p>
-      <button type="button" class="plain" id="rule-close">Got it</button>
-    </aside>
-    <div class="layout">
+    <p id="preview-note" class="preview-note" hidden>Demo · simulated walkers</p>
+
+    <div class="stage">
       <figure class="plate">
         <canvas id="map" tabindex="0" aria-label="Village map"></canvas>
-        <figcaption class="plate-caption">
-          <span id="from"><b>A</b> Start</span><span id="to"><b>B</b> Finish</span>
-          <span id="people" class="people"></span>
-        </figcaption>
+        <div id="rule" class="toast" hidden>
+          <p><b id="rule-title"></b> <span id="rule-text"></span></p>
+          <button type="button" class="icon small" id="rule-close" aria-label="Dismiss">×</button>
+        </div>
       </figure>
-      <aside class="field-notes">
-        <section id="draw-panel">
-          <p id="instruction">Opening the valley map…</p>
-          <ol id="parcels" class="parcels" aria-label="Today's deliveries"></ol>
-          <p id="carrying" class="carrying" hidden></p>
-          <div class="times" id="times" hidden>
-            <div><span>Your time</span><strong id="estimate">0.00s</strong></div>
-            <div><span>Par</span><strong id="par" class="hidden-par">Hidden</strong></div>
+
+      <section class="hud" aria-label="Your run">
+        <div class="readout">
+          <div class="figure"><span class="label">Time</span><strong id="estimate">0.00s</strong></div>
+          <div class="figure"><span class="label">Your best</span><strong id="best">—</strong></div>
+          <div class="tools" id="tools" hidden>
+            <button type="button" class="icon" id="undo" aria-label="Undo last stop">↶</button>
+            <button type="button" class="icon" id="clear" aria-label="Start over">⟲</button>
           </div>
-          <div class="controls" id="controls" hidden>
-            <button id="walk" type="button" class="primary" disabled>Walk</button>
-            <button id="undo" type="button" class="plain">Undo stop</button>
-            <button id="clear" type="button" class="plain">Reset</button>
-          </div>
-          <button id="today-link" type="button" class="primary" hidden>Open today’s round</button>
-        </section>
-        <section id="end-panel" hidden aria-labelledby="result-title">
-          <p class="stars-row"><span id="stars" class="stars" aria-label="Stars"></span><span id="perfect" class="perfect" hidden>Perfect route</span></p>
-          <h2 id="result-title">Round complete</h2>
-          <div class="times">
-            <div><span>Your time</span><strong id="result-time"></strong></div>
-            <div><span>Par</span><strong id="result-par"></strong></div>
-          </div>
-          <p id="missed" class="missed"></p>
-          <div class="controls compact">
-            <button id="show-best" type="button" class="plain">Show the best route</button>
-            <button id="show-leader" type="button" class="plain" hidden>Show the leader’s route</button>
-          </div>
-          <p id="comparison" hidden></p>
-          <div class="boards">
-            <div class="tabs" role="tablist">
-              <button type="button" role="tab" id="tab-today" aria-selected="true">Today</button>
-              <button type="button" role="tab" id="tab-week" aria-selected="false">This week</button>
-            </div>
-            <ol id="board" class="board"></ol>
-            <p id="board-note" class="board-note"></p>
-          </div>
-          <dl class="streaks">
-            <div><dt>Your streak</dt><dd id="streak"></dd></div>
-            <div><dt>Perfect routes</dt><dd id="perfects"></dd></div>
-            <div><dt>Village streak</dt><dd id="village-streak"></dd></div>
-          </dl>
-          <p id="credit" hidden></p>
+        </div>
+        <div class="chips-row">
+          <ol id="parcels" class="chips" aria-label="Deliveries"></ol>
+          <ul id="powers" class="chips powers" aria-label="Powers on the map"></ul>
+        </div>
+        <p id="instruction" class="hint">Opening the valley map…</p>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+
+        <section id="result" class="result" hidden aria-live="polite">
+          <p class="result-line"><strong id="result-time"></strong><span id="result-stars" class="stars"></span></p>
+          <p id="result-note" class="result-note"></p>
           <div class="controls">
-            <button id="share" type="button" class="primary">Share your result</button>
-            <button id="flair" type="button" class="plain" hidden></button>
+            <button id="again" type="button" class="primary">Run again</button>
+            <button id="show-board" type="button" class="plain">Leaderboard</button>
+            <button id="share" type="button" class="plain" hidden>Share</button>
           </div>
         </section>
-        <section id="archive-panel" hidden>
-          <h2>Rewind</h2>
+
+        <section id="boards" class="boards" hidden>
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" id="tab-today" aria-selected="true">Today</button>
+            <button type="button" role="tab" id="tab-week" aria-selected="false">This week</button>
+          </div>
+          <ol id="board" class="board"></ol>
+          <p id="board-note" class="board-note"></p>
+          <button id="flair" type="button" class="plain" hidden></button>
+        </section>
+
+        <section id="closed" class="closed" hidden>
+          <p id="closed-note"></p>
+          <div class="controls">
+            <button id="show-best" type="button" class="plain">Show the best route</button>
+            <button id="today-link" type="button" class="primary" hidden>Open today’s round</button>
+          </div>
+        </section>
+
+        <section id="archive-panel" class="archive" hidden>
           <p id="archive-label"></p>
           <label for="archive-day" class="visually-hidden">Choose a day</label>
           <input type="range" id="archive-day" min="1" max="1" value="1" />
@@ -94,24 +82,20 @@
             <button id="exit-history" type="button" class="plain">Back to the round</button>
           </div>
         </section>
-        <p id="status" role="status" aria-live="polite"></p>
-        <div id="secondary" class="secondary" hidden>
-          <button type="button" class="plain" id="rewind">Rewind the valleys</button>
-          <button type="button" class="plain" id="how">How to play</button>
-          <button type="button" class="plain" id="community" hidden>Visit the village subreddit</button>
+      </section>
+    </div>
+
+    <div id="menu-sheet" class="sheet" hidden>
+      <div class="sheet-card" role="dialog" aria-label="More">
+        <h2>How to play</h2>
+        <p>Draw one line from <b>A</b>. Hand every parcel to its numbered door, then finish at <b>B</b>. Your run locks in the moment it is complete; run again as often as you like and your best time counts.</p>
+        <p>Gold medallions are powers: the clock takes 10s off, the horse makes every later step 40% faster, and the rope lets you cross water and rocks. Which powers to take, and in what order, is the puzzle.</p>
+        <p>Three stars only for matching par, the best possible time. Par and the best route are shown when the day closes. Roads the community wears in stay all week; a new valley arrives every Monday.</p>
+        <div class="controls">
+          <button type="button" class="primary" id="rewind">Rewind the valleys</button>
+          <button type="button" class="plain" id="menu-close">Close</button>
         </div>
-        <details id="help" class="privacy">
-          <summary>How Wend works</summary>
-          <p>Every Monday brings a new valley. Each day you get a round of deliveries: draw one line from A that hands every parcel over, then finish at B. Par, the exact best time, stays hidden until you walk.</p>
-          <p>Your walks wear the ground. Busy ground becomes paths, then lanes, and busy fords become bridges, so tomorrow’s best route changes. New rules arrive through the week: pickups, the ferry, hillsides, opening hours and a carry limit.</p>
-        </details>
-        <details id="privacy" class="privacy" hidden>
-          <summary>Walk data</summary>
-          <p>Wend stores your route, time and Reddit username in this subreddit. Leaderboards show usernames and times; replays show routes without names.</p>
-          <button type="button" id="forget" class="plain">Erase my walk history</button>
-          <button type="button" id="confirm-forget" class="plain" hidden>Confirm erasure</button>
-        </details>
-      </aside>
+      </div>
     </div>
   </main>
 </body>

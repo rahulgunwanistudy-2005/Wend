@@ -39,3 +39,13 @@ export interface Ghosts {
   walkers: number;
   weekly: Leader[];
 }
+
+export interface Attempt {
+  // The player's best run so far, including this one.
+  walk: Walk;
+  stats: Stats;
+  // This run's own time and stars, and whether it set a new best.
+  time: number;
+  stars: number;
+  improved: boolean;
+}

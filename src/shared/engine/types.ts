@@ -43,6 +43,15 @@ export interface Parcel {
   opens?: number;
 }
 
+// Spare cottages hold a power for the day. Walking onto one takes it:
+// the clock takes 10s off your final time, the horse makes every later step
+// faster, and the rope lets you wade water and climb rock.
+export type PowerKind = 'clock' | 'swift' | 'rope';
+export interface Power {
+  kind: PowerKind;
+  tile: number;
+}
+
 export interface Rules {
   pickups: boolean;
   ferry: boolean;
@@ -56,6 +65,8 @@ export interface Errand {
   goal: number;
   parcels: Parcel[];
   rules: Rules;
+  // Older editions have none.
+  powers?: Power[];
   weather: Weather;
   // Hidden from players until they have walked: the exact best time and route.
   par: number;
@@ -85,12 +96,16 @@ export interface Edition {
   villageStreak: number;
 }
 
+// A player's best run of the day. Runs lock in as soon as they finish; a
+// faster one replaces it.
 export interface Walk {
   route: string;
   time: number;
   stars: number;
+  // When this best time was first set. Ties go to whoever set it first.
   at: number;
   name?: string;
+  tries?: number;
 }
 
 export interface Stats {

@@ -9,7 +9,7 @@ import { advanceVillage, foundingDay } from '../../shared/engine/village';
 import { villagers } from '../../shared/engine/villagers';
 import { selectName, type Nomination } from './names';
 import type { Store, Write } from './store';
-import type { Ghosts, Leader } from '../../shared/protocol';
+import type { Attempt, Ghosts, Leader } from '../../shared/protocol';
 
 const metaKey = 'village';
 const usersKey = 'players';
@@ -41,7 +41,7 @@ const byTime = (a: { time: number; at: number }, b: { time: number; at: number }
 // Weekly points: 100 for matching par, less the further over it.
 export const points = (time: number, par: number) => Math.round(100 * par / Math.max(par, time));
 
-// Par and the best route stay on the server until a player has walked.
+// Par and the best route stay on the server until the day closes.
 export function publicEdition(edition: Edition, reveal: boolean): Edition {
   return reveal ? edition : { ...edition, errand: { ...edition.errand, par: 0, best: '', insight: 0 } };
 }
@@ -92,25 +92,29 @@ export function villageService(store: Store, seed: string, now: () => number = D
     if (!trip) return { error: 'Deliver every parcel, then finish at B, with one connected line.' } as const;
     const time = trip.time;
 
-    type Submission = { error: string } | { walk: Walk; stats: Stats };
+    type Submission = { error: string } | Attempt;
     return store.atomic<Submission>([metaKey, usersKey, routesKey(day), bestKey(day)], async () => {
       const meta = await init();
       const before = await stats(user);
       const existing = await walk(day, user);
-      if (existing) return [{ walk: existing, stats: before }, []];
       if (meta.day !== day || meta.sealed || meta.date !== civilDay()) {
-        return [{ error: 'This edition has closed. Open today’s errand to walk.' }, []];
+        return [{ error: 'This round has closed. Open today’s round to play.' }, []];
       }
-      const entry: Walk = { route: encodeRoute(tiles), time, stars: stars(time, errand.par), at: now(), name };
-      const after: Stats = {
+      const score = stars(time, errand.par);
+      const tries = (existing?.tries ?? 1) + Number(Boolean(existing));
+      const improved = !existing || time < existing.time;
+      const entry: Walk = improved
+        ? { route: encodeRoute(tiles), time, stars: score, at: now(), name, tries }
+        : { ...existing, tries };
+      const after: Stats = existing ? { ...before } : {
         ...before, total: before.total + 1, lastDay: day,
         streak: before.lastDay === day - 1 ? before.streak + 1 : 1,
-        perfects: (before.perfects ?? 0) + Number(time === errand.par),
       };
+      if (time === errand.par && existing?.time !== errand.par) after.perfects = (after.perfects ?? 0) + 1;
       const record = json<{ time: number; at: number }>(await store.get(bestKey(day)));
       const writes = [write(routesKey(day), entry, user), write(usersKey, after, user)];
       if (!record || time < record.time) writes.push(write(bestKey(day), { time, at: entry.at }));
-      return [{ walk: entry, stats: after }, writes];
+      return [{ walk: entry, stats: after, time, stars: score, improved }, writes];
     });
   }
 
@@ -148,7 +152,9 @@ export function villageService(store: Store, seed: string, now: () => number = D
     return [...totals.values()].sort((a, b) => b.points - a.points || a.at - b.at);
   }
 
-  async function ghosts(snapshot: Edition, user: string | undefined, player: Walk | null): Promise<Ghosts> {
+  // While the round is open, other players' lines, the heat map, par and the
+  // best route stay hidden, so nobody can copy the winning line.
+  async function ghosts(snapshot: Edition, user: string | undefined, player: Walk | null, open = false): Promise<Ghosts> {
     const key = ghostKey(snapshot.day);
     let cached = json<CachedGhosts>(await store.get(key));
     if (!cached || cached.expires < now()) {
@@ -184,13 +190,13 @@ export function villageService(store: Store, seed: string, now: () => number = D
     const label = (entry: { id: string; name?: string }) => entry.name ?? (entry.id === user ? 'You' : 'A walker');
     const rank = user ? ranked.findIndex(({ id }) => id === user) + 1 || null : null;
     return {
-      people: sample.map(({ route }) => route),
+      people: open ? [] : sample.map(({ route }) => route),
       villagers: cached.villagers,
-      heat: cached.heat,
+      heat: open ? '' : cached.heat,
       fasterThan,
-      best: snapshot.errand.best,
-      par: snapshot.errand.par,
-      leader: ranked[0]?.route ?? null,
+      best: open ? '' : snapshot.errand.best,
+      par: open ? 0 : snapshot.errand.par,
+      leader: open ? null : ranked[0]?.route ?? null,
       leaders: ranked.slice(0, 10).map((entry) => ({
         name: label(entry), time: entry.time, stars: stars(entry.time, snapshot.errand.par), you: entry.id === user,
       })),

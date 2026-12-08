@@ -14,6 +14,31 @@ export interface Board {
   grid: readonly number[];
   slope: readonly number[] | null;
   ferry: readonly [number, number] | null;
+  // The same ground for someone holding the rope: water and rock can be crossed.
+  rope?: readonly number[];
+}
+
+// Movement modes granted by powers. Each mode is a full board of its own.
+export const SWIFT = 1;
+export const ROPE = 2;
+export const SWIFT_FACTOR = .6;
+const modes = new WeakMap<Board, Board[]>();
+
+export function modeBoard(board: Board, mode: number): Board {
+  if (!mode) return board;
+  let list = modes.get(board);
+  if (!list) {
+    list = [];
+    modes.set(board, list);
+  }
+  let found = list[mode];
+  if (!found) {
+    const ground = mode & ROPE && board.rope ? board.rope : board.grid;
+    const grid = mode & SWIFT ? ground.map((cost) => Number.isFinite(cost) ? Math.round(cost * SWIFT_FACTOR) : cost) : ground;
+    found = { grid, slope: board.slope, ferry: board.ferry };
+    list[mode] = found;
+  }
+  return found;
 }
 
 const valid = (tile: number) => Number.isInteger(tile) && tile >= 0 && tile < AREA;
@@ -110,10 +135,10 @@ export function routeTime(board: Board, route: readonly number[]): number {
   return result;
 }
 
-// Par is the exact best time, so three stars means within 2% of it.
+// Par is the exact best time. Three stars only for matching it; two within 5%.
 export function stars(time: number, par: number): number {
   if (!Number.isFinite(time) || time <= 0) return 0;
-  if (time * 100 <= par * 102) return 3;
-  if (time * 100 <= par * 112) return 2;
+  if (time <= par) return 3;
+  if (time * 100 <= par * 105) return 2;
   return 1;
 }

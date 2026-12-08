@@ -25,11 +25,16 @@ export function bindRoute(
   const current = () => legs[legs.length - 1];
   const last = () => current()[current().length - 1];
 
-  function arrivedAtStop() {
+  function walked() {
     const tiles = route();
     const runner = new Runner(board, task);
-    for (const tile of tiles.slice(1)) if (!runner.step(tile)) return false;
-    return runner.stops.at(-1)?.index === tiles.length - 1 && !runner.finished;
+    for (const tile of tiles.slice(1)) if (!runner.step(tile)) break;
+    return runner;
+  }
+
+  function arrivedAtStop() {
+    const runner = walked();
+    return runner.stops.at(-1)?.index === route().length - 1 && !runner.finished;
   }
 
   let stopped = false;
@@ -40,7 +45,8 @@ export function bindRoute(
       leg.splice(previous + 1);
       return true;
     }
-    if (!Number.isFinite(stepCost(board, last(), tile))) return false;
+    // Powers already taken change the ground: the rope makes water passable.
+    if (!Number.isFinite(stepCost(walked().ground, last(), tile))) return false;
     leg.push(tile);
     if (arrivedAtStop()) {
       legs.push([tile]);

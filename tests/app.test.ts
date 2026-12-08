@@ -62,7 +62,7 @@ describe('Wend app', () => {
     expect(reddit.createPost).toHaveBeenCalledTimes(1);
     const [title, day] = reddit.createPost.mock.calls[0];
     expect(day).toBe(1);
-    expect(title).toMatch(/^Wednesday · 2 deliveries in [A-Z][a-z]+ · Day 1$/);
+    expect(title).toMatch(/^Wednesday · 4 deliveries in [A-Z][a-z]+ · Day 1$/);
     expect(await (await post('/internal/menu/today')).json()).toEqual({ navigateTo: '/r/wendtest/comments/post1/' });
     expect(reddit.createPost).toHaveBeenCalledTimes(1);
   });
@@ -90,18 +90,40 @@ describe('Wend app', () => {
     expect(reddit.createPost).toHaveBeenCalledTimes(2);
   });
 
-  it('hides par, best route and insight until the player has walked', async () => {
-    const { today, parRoute, post } = fixture();
+  it('keeps par, the best route and others’ lines hidden until the day closes', async () => {
+    const { today, ghosts, parRoute, post } = fixture();
     const data = await today();
     expect(data.edition.errand).toMatchObject({ par: 0, best: '', insight: 0 });
-    expect(data.edition.errand.parcels.length).toBe(2);
+    expect(data.edition.errand.parcels.length).toBe(4);
+    expect(data.edition.errand.powers?.length).toBeGreaterThan(0);
     expect(data.world.valley).toEqual(data.edition.valley);
-    const { walk } = await (await post('/api/walk', { day: 1, route: parRoute(data) })).json();
+    await post('/api/walk', { day: 1, route: parRoute(data) });
     const after = await today();
-    expect(after.edition.errand.par).toBe(walk.time);
-    expect(after.edition.errand.best).not.toBe('');
+    expect(after.edition.errand).toMatchObject({ par: 0, best: '', insight: 0 });
     expect(after.walk?.stars).toBe(3);
     expect(after.stats.perfects).toBe(1);
+    const board = await ghosts();
+    expect(board).toMatchObject({ par: 0, best: '', leader: null, people: [], heat: '' });
+    expect(board.leaders).toHaveLength(1);
+  });
+
+  it('locks in every finished run and keeps the player’s best', async () => {
+    const { today, parRoute, slowRoute, post, later } = fixture();
+    const data = await today();
+    const first = await (await post('/api/walk', { day: 1, route: slowRoute(data) })).json();
+    expect(first).toMatchObject({ improved: true, walk: { tries: 1 } });
+    expect(first.stars).toBeLessThan(3);
+    later(60_000);
+    const best = await (await post('/api/walk', { day: 1, route: parRoute(data) })).json();
+    expect(best).toMatchObject({ improved: true, stars: 3, walk: { stars: 3, tries: 2 } });
+    later(60_000);
+    const worse = await (await post('/api/walk', { day: 1, route: slowRoute(data) })).json();
+    expect(worse).toMatchObject({ improved: false, walk: { time: best.walk.time, at: best.walk.at, tries: 3 } });
+    expect(worse.time).toBeGreaterThan(best.walk.time);
+    const after = await today();
+    expect(after.walk?.time).toBe(best.walk.time);
+    expect(after.stats).toMatchObject({ total: 1, streak: 1, perfects: 1 });
+    expect(after.players).toBe(1);
   });
 
   it('validates score on the server and accepts one scored walk under simultaneous submissions', async () => {
@@ -169,7 +191,7 @@ describe('Wend app', () => {
     expect((await post('/api/share')).ok).toBe(true);
     expect((await post('/api/share')).ok).toBe(true);
     expect(reddit.share).toHaveBeenCalledTimes(1);
-    expect(reddit.share.mock.calls[0][0]).toMatch(/^Wend · Wednesday in [A-Z][a-z]+\n\n📦📦 ★★★ \d+\.\d\ds, a perfect route\.$/);
+    expect(reddit.share.mock.calls[0][0]).toMatch(/^Wend · Wednesday in [A-Z][a-z]+\n\n📦📦📦📦 ★★★ \d+\.\d\ds, matching par\.$/);
     expect((await post('/api/flair')).status).toBe(409);
     expect((await post('/api/forget')).ok).toBe(true);
     expect((await today()).walk).toBeNull();
@@ -193,8 +215,8 @@ describe('Wend app', () => {
     expect(board.leaders[2].time).toBeGreaterThan(board.leaders[0].time);
     expect(board.rank).toBe(2);
     expect(board.walkers).toBe(3);
-    expect(board.par).toBe(board.leaders[0].time);
-    expect((await today()).leader).toBe(board.par);
+    expect(board.par).toBe(0);
+    expect((await today()).leader).toBe(board.leaders[0].time);
   });
 
   it('opens a new valley each Monday and names the week’s Pathfinder', async () => {

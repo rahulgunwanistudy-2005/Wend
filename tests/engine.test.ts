@@ -117,6 +117,33 @@ describe('routes and deliveries', () => {
     }
   });
 
+  it('gives each power its effect and solves when a power is worth the detour', () => {
+    const board = { ...flat(), rope: new Array<number>(AREA).fill(100) };
+    // A wall of water down column 5, except one ford far to the south.
+    for (let y = 0; y < 23; y++) board.grid[tileAt(5, y)] = Infinity;
+    const [start, goal] = [tileAt(0, 0), tileAt(10, 0)];
+    const rules = { pickups: false, ferry: false, slopes: false, hours: false, capacity: 9 };
+    const row = (from: number, to: number, y = 0) => Array.from({ length: to - from + 1 }, (_, i) => tileAt(from + i, y));
+    const rope: Task = { start, goal, parcels: [], rules, powers: [{ kind: 'rope', tile: tileAt(1, 0) }] };
+    const across = row(0, 10);
+    // Without the rope the water blocks the line; with it, the line wades straight over.
+    expect(walkRoute(board, { ...rope, powers: [] }, across)).toBeUndefined();
+    expect(walkRoute(board, rope, across)!.time).toBe(1000);
+    expect(solve(board, rope)!.par).toBe(1000);
+    // The horse makes every later step 40% faster.
+    const swift: Task = { start, goal: tileAt(4, 0), parcels: [], rules, powers: [{ kind: 'swift', tile: tileAt(1, 0) }] };
+    expect(walkRoute(board, swift, row(0, 4))!.time).toBe(100 + 3 * 60);
+    // The clock takes 10s off the score but not off the clock that opening hours read.
+    const clock: Task = { start, goal: tileAt(4, 0), parcels: [], rules, powers: [{ kind: 'clock', tile: tileAt(2, 1) }] };
+    const detour = [start, tileAt(1, 0), tileAt(2, 1), tileAt(3, 0), tileAt(4, 0)];
+    expect(walkRoute(board, clock, detour)).toMatchObject({ time: 0, clock: 2 * 100 + 2 * 141 });
+    expect(walkRoute(board, clock, row(0, 4))!.time).toBe(400);
+    expect(solve(board, clock)!.par).toBe(0);
+    // A clock 12s away is not worth fetching.
+    const far: Task = { ...clock, powers: [{ kind: 'clock', tile: tileAt(0, 7) }] };
+    expect(solve(board, far)!.par).toBe(400);
+  });
+
   it('solves every weekday exactly: the stored best route scores par', () => {
     for (let seed = 0; seed < 6; seed++) {
       const valley = chooseValley(`t5_${seed}`, '2026-11-23', []);
@@ -143,17 +170,17 @@ describe('routes and deliveries', () => {
     const bytes = Uint8Array.from({ length: AREA }, (_, i) => i % 256);
     expect(unpack(pack(bytes))).toEqual(bytes);
     expect(() => unpack('YQ==')).toThrow();
-    expect([0, 1020, 1021, 1120, 1121].map((time) => stars(time, 1000))).toEqual([0, 3, 2, 2, 1]);
+    expect([0, 1000, 1001, 1050, 1051].map((time) => stars(time, 1000))).toEqual([0, 3, 2, 2, 1]);
   });
 });
 
 describe('the village through the week', () => {
-  it('founds day one on Monday’s plan and holds par for synthetic walks', () => {
+  it('founds day one on its own weekday’s plan and holds par for synthetic walks', () => {
     for (const seed of ['t5_alder', 't5_cedar']) {
       const { edition } = foundingDay(seed, '2026-11-18');
       expect(edition).toEqual(foundingDay(seed, '2026-11-18').edition);
-      expect(planFor(1, edition.date)).toBe(WEEK[0]);
-      expect(edition.errand.parcels).toHaveLength(WEEK[0].parcels);
+      expect(planFor(1, edition.date)).toBe(WEEK[weekdayOf(edition.date)]);
+      expect(edition.errand.parcels).toHaveLength(WEEK[weekdayOf(edition.date)].parcels);
       const world = generateWorld(seed, edition.valley);
       const board = boardFor(world, unpack(edition.tiers), edition.errand.weather, edition.errand.rules);
       const rand = random(seed);

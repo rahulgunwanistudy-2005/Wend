@@ -24,7 +24,7 @@ void Promise.all([api.today(), host]).then(([today, reddit]) => {
   const parcels = edition.errand.parcels.length;
   document.querySelector('#splash-day')!.textContent = `Day ${edition.day} · ${world.name}`;
   document.querySelector('#splash-title')!.textContent = `${WEEKDAYS[edition.weekday]}: ${parcels} parcels`;
-  const rule = edition.day === 1 ? NEW_TODAY[0] : NEW_TODAY[edition.weekday];
+  const rule = NEW_TODAY[edition.weekday];
   document.querySelector('#splash-rule')!.innerHTML = '';
   const strong = document.createElement('b');
   strong.textContent = first ? `New valley: ${VALLEY_KINDS[world.valley.kind]}.` : `New today: ${rule.title}.`;

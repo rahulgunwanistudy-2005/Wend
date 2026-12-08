@@ -2,7 +2,7 @@ import { random } from '../../shared/engine/rng';
 import { unpack } from '../../shared/engine/snapshot';
 import { directions } from '../../shared/engine/route';
 import { shortName } from '../../shared/engine/terrain';
-import { AREA, HEIGHT, WIDTH, inBounds, tileAt, xy, type Edition, type Landmark, type World } from '../../shared/engine/types';
+import { AREA, HEIGHT, WIDTH, inBounds, tileAt, xy, type Edition, type Landmark, type Power, type World } from '../../shared/engine/types';
 
 const cell = 28;
 const w = cell * WIDTH;
@@ -12,6 +12,38 @@ const RESOLUTION = 2;
 const ink = '#414b30';
 const accent = '#913d25';
 const paper = '#f4ead0';
+const gold = '#b07a14';
+const POWER_LABEL: Record<Power['kind'], string> = { clock: '−10s', swift: 'Horse', rope: 'Rope' };
+
+// A power waiting on the map: a gold medallion with its sign, and what it does.
+function power(ctx: CanvasRenderingContext2D, entry: Power, taken: boolean) {
+  const [x, y] = center(entry.tile);
+  ctx.save();
+  ctx.globalAlpha = taken ? .35 : 1;
+  ctx.fillStyle = paper;
+  dot(ctx, x, y, 14.5);
+  ctx.fillStyle = gold;
+  dot(ctx, x, y, 12.5);
+  ctx.strokeStyle = '#fff6dc';
+  ctx.fillStyle = '#fff6dc';
+  ctx.lineWidth = 2;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  if (entry.kind === 'clock') {
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.stroke();
+    line(ctx, [[x, y - 4.5], [x, y], [x + 3.5, y + 2]]);
+  } else if (entry.kind === 'swift') {
+    // A horseshoe.
+    ctx.beginPath(); ctx.arc(x, y - 1, 6, Math.PI * .85, Math.PI * 2.15); ctx.stroke();
+    dot(ctx, x - 5.6, y + 5, 1.4); dot(ctx, x + 5.6, y + 5, 1.4);
+  } else {
+    // A coil of rope.
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 3.4, 0, Math.PI * 2); ctx.stroke();
+    line(ctx, [[x + 7, y], [x + 9.5, y + 5]]);
+  }
+  ctx.restore();
+  if (!taken) label(ctx, POWER_LABEL[entry.kind], x, y + 24, gold, 18);
+}
 
 const center = (tile: number) => {
   const [x, y] = xy(tile);
@@ -272,6 +304,8 @@ export interface Marks {
   ghostProgress?: number;
   walker?: number;
   endpoints?: boolean;
+  // Which of the day's powers the current line has taken.
+  taken?: boolean[];
 }
 
 export function createMap(canvas: HTMLCanvasElement) {
@@ -382,7 +416,10 @@ export function createMap(canvas: HTMLCanvasElement) {
         stroke(marks.route, accent, 5);
         if (marks.walker !== undefined) pawn(marks.route, marks.walker);
       }
-      if (marks.endpoints !== false) tags(active, marks.status);
+      if (marks.endpoints !== false) {
+        (active.errand.powers ?? []).forEach((entry, i) => power(ctx, entry, Boolean(marks.taken?.[i])));
+        tags(active, marks.status);
+      }
       if (marks.endpoints !== false) {
         for (const [tile, letter] of [[active.errand.start, 'A'], [active.errand.goal, 'B']] as const) {
           const [x, y] = center(tile);

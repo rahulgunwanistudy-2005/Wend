@@ -61,7 +61,7 @@ export function createWendApp(services: Services) {
     ]);
     const closed = edition.day !== current.day || service.closed(current);
     return {
-      seed: ctx.seed, edition: publicEdition(edition, Boolean(walk) || closed), world: service.worldOf(edition),
+      seed: ctx.seed, edition: publicEdition(edition, closed), world: service.worldOf(edition),
       currentDay: current.day, players, leader,
       walk, stats, signedIn: Boolean(ctx.user), naming: threads.find(Boolean) ?? null, closed,
       todayPost: todayPost ?? `/r/${ctx.community}`,
@@ -125,20 +125,19 @@ export function createWendApp(services: Services) {
     const data = await selectToday(ctx);
     if (!data) return c.json({ error: 'This edition is unavailable.' }, 404);
     const walk = await data.service.walk(data.edition.day, ctx.user);
-    if (!walk && data.edition.day === data.current.day && !data.service.closed(data.current)) {
-      return c.json({ error: 'Finish your walk to reveal today’s routes.' }, 403);
-    }
-    return c.json(await data.service.ghosts(data.edition, ctx.user, walk));
+    const open = data.edition.day === data.current.day && !data.service.closed(data.current);
+    if (!walk && open) return c.json({ error: 'Finish a run to see the leaderboard.' }, 403);
+    return c.json(await data.service.ghosts(data.edition, ctx.user, walk, open));
   });
   app.get('/api/rewind', async (c) => {
     const day = Number(c.req.query('day'));
     if (!Number.isSafeInteger(day) || day < 1) return c.json({ error: 'Choose an edition.' }, 400);
     const ctx = services.context();
     const service = village(ctx);
-    const [edition, current, walk] = await Promise.all([service.edition(day), service.init(), service.walk(day, ctx.user)]);
+    const [edition, current] = await Promise.all([service.edition(day), service.init()]);
     if (!edition) return c.json({ error: 'This edition is unavailable.' }, 404);
     const open = edition.day === current.day && !service.closed(current);
-    return c.json(publicEdition(edition, !open || Boolean(walk)));
+    return c.json(publicEdition(edition, !open));
   });
   app.post('/api/share', async (c) => {
     const ctx = services.context();
@@ -147,10 +146,10 @@ export function createWendApp(services: Services) {
     const walk = await data.service.walk(data.edition.day, ctx.user);
     if (!walk) return c.json({ error: 'Walk the errand first.' }, 409);
     const { errand } = data.edition;
-    const over = walk.time - errand.par;
-    const verdict = over === 0 ? 'a perfect route' : `${(over / 100).toFixed(2)}s over par`;
+    const verdict = walk.stars === 3 ? ', matching par' : '';
+    const tries = walk.tries && walk.tries > 1 ? ` in ${walk.tries} runs` : '';
     const text = `Wend · ${WEEKDAYS[data.edition.weekday]} in ${data.service.worldOf(data.edition).name}\n\n` +
-      `${'📦'.repeat(errand.parcels.length)} ${'★'.repeat(walk.stars)}${'☆'.repeat(3 - walk.stars)} ${(walk.time / 100).toFixed(2)}s, ${verdict}.`;
+      `${'📦'.repeat(errand.parcels.length)} ${'★'.repeat(walk.stars)}${'☆'.repeat(3 - walk.stars)} ${(walk.time / 100).toFixed(2)}s${verdict}${tries}.`;
     const url = await data.service.publishOnce(`share:${data.edition.day}:${ctx.user}`, () => reddit.share(text));
     return url ? c.json({ url }) : c.json({ error: 'This comment is awaiting confirmation.' }, 409);
   });
