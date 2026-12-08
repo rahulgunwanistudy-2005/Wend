@@ -19,7 +19,7 @@ function commentId(url: string): `t1_${string}` {
 
 const app = createWendApp({
   context: () => ({
-    seed: context.subredditId, user: context.userId, community: context.subredditName,
+    seed: context.subredditId, user: context.userId, name: context.username, community: context.subredditName,
     day: typeof context.postData?.day === 'number' ? context.postData.day : undefined,
   }),
   store: () => redisStore(redis),

@@ -1,14 +1,16 @@
 import { Hono } from 'hono';
+import { WEEKDAYS } from '../shared/engine/calendar';
 import { errandTitle, laneTitle } from '../shared/engine/village';
-import { AREA, type Edition, type Lane } from '../shared/engine/types';
+import { ROUTE_LIMIT, type Edition, type Lane } from '../shared/engine/types';
 import type { Today } from '../shared/protocol';
 import type { Nomination } from './services/names';
 import type { Store } from './services/store';
-import { villageService } from './services/village';
+import { publicEdition, villageService } from './services/village';
 
 interface AppContext {
   seed: string;
   user?: string;
+  name?: string;
   day?: number;
   community: string;
 }
@@ -51,22 +53,23 @@ export function createWendApp(services: Services) {
     const data = await selectToday(ctx);
     if (!data) return;
     const { service, current, edition } = data;
-    const [walk, stats, players, todayPost, ...threads] = await Promise.all([
-      service.walk(edition.day, ctx.user), service.stats(ctx.user), service.players(edition.day),
+    const [walk, stats, players, leader, todayPost, ...threads] = await Promise.all([
+      service.walk(edition.day, ctx.user), service.stats(ctx.user), service.players(edition.day), service.best(edition.day),
       service.redditReference(postScope(current.day)),
       ...edition.lanes.filter((lane) => lane.formed === edition.day && edition.day === current.day)
         .map((lane) => service.redditReference(laneScope(lane.id))),
     ]);
+    const closed = edition.day !== current.day || service.closed(current);
     return {
-      seed: ctx.seed, edition, currentDay: current.day, players, walk, stats,
-      signedIn: Boolean(ctx.user), naming: threads.find(Boolean) ?? null,
-      closed: edition.day !== current.day || service.closed(current),
+      seed: ctx.seed, edition: publicEdition(edition, Boolean(walk) || closed), world: service.worldOf(edition),
+      currentDay: current.day, players, leader,
+      walk, stats, signedIn: Boolean(ctx.user), naming: threads.find(Boolean) ?? null, closed,
       todayPost: todayPost ?? `/r/${ctx.community}`,
     };
   }
 
   async function publish(service: ReturnType<typeof village>, edition: Edition) {
-    const title = `Day ${edition.day} · ${errandTitle(service.world, edition)}`;
+    const title = `${errandTitle(edition)} in ${service.worldOf(edition).name} · Day ${edition.day}`;
     const post = await service.publishOnce(postScope(edition.day),
       () => reddit.createPost(title, edition.day), () => reddit.findPost(title, edition.day));
     if (!post) return;
@@ -111,10 +114,10 @@ export function createWendApp(services: Services) {
     try { body = await c.req.json(); } catch { return c.json({ error: 'Invalid walk.' }, 400); }
     if (!body || typeof body.day !== 'number' || !Number.isSafeInteger(body.day) || body.day < 1 ||
         (ctx.day !== undefined && ctx.day !== body.day) ||
-        !Array.isArray(body.route) || body.route.length > AREA || !body.route.every(Number.isInteger)) {
+        !Array.isArray(body.route) || body.route.length > ROUTE_LIMIT || !body.route.every(Number.isInteger)) {
       return c.json({ error: 'Invalid walk.' }, 400);
     }
-    const result = await village(ctx).submit(body.day, ctx.user, body.route);
+    const result = await village(ctx).submit(body.day, ctx.user, body.route, ctx.name);
     return 'error' in result ? c.json(result, 409) : c.json(result);
   });
   app.get('/api/ghosts', async (c) => {
@@ -130,8 +133,12 @@ export function createWendApp(services: Services) {
   app.get('/api/rewind', async (c) => {
     const day = Number(c.req.query('day'));
     if (!Number.isSafeInteger(day) || day < 1) return c.json({ error: 'Choose an edition.' }, 400);
-    const edition = await village(services.context()).edition(day);
-    return edition ? c.json(edition) : c.json({ error: 'This edition is unavailable.' }, 404);
+    const ctx = services.context();
+    const service = village(ctx);
+    const [edition, current, walk] = await Promise.all([service.edition(day), service.init(), service.walk(day, ctx.user)]);
+    if (!edition) return c.json({ error: 'This edition is unavailable.' }, 404);
+    const open = edition.day === current.day && !service.closed(current);
+    return c.json(publicEdition(edition, !open || Boolean(walk)));
   });
   app.post('/api/share', async (c) => {
     const ctx = services.context();
@@ -139,7 +146,11 @@ export function createWendApp(services: Services) {
     if (!ctx.user || !data) return c.json({ error: 'Sign in to share a walk.' }, 401);
     const walk = await data.service.walk(data.edition.day, ctx.user);
     if (!walk) return c.json({ error: 'Walk the errand first.' }, 409);
-    const text = `I walked ${errandTitle(data.service.world, data.edition)} in ${(walk.time / 100).toFixed(2)}s, with ${walk.stars} of 3 stars. Paths wear in overnight.`;
+    const { errand } = data.edition;
+    const over = walk.time - errand.par;
+    const verdict = over === 0 ? 'a perfect route' : `${(over / 100).toFixed(2)}s over par`;
+    const text = `Wend · ${WEEKDAYS[data.edition.weekday]} in ${data.service.worldOf(data.edition).name}\n\n` +
+      `${'📦'.repeat(errand.parcels.length)} ${'★'.repeat(walk.stars)}${'☆'.repeat(3 - walk.stars)} ${(walk.time / 100).toFixed(2)}s, ${verdict}.`;
     const url = await data.service.publishOnce(`share:${data.edition.day}:${ctx.user}`, () => reddit.share(text));
     return url ? c.json({ url }) : c.json({ error: 'This comment is awaiting confirmation.' }, 409);
   });
@@ -147,8 +158,8 @@ export function createWendApp(services: Services) {
     const ctx = services.context();
     if (!ctx.user) return c.json({ error: 'Sign in to wear a flair.' }, 401);
     const stats = await village(ctx).stats(ctx.user);
-    if (!stats.trails && !stats.names) return c.json({ error: 'Wear a flair after earning a lane credit.' }, 409);
-    const text = stats.trails ? 'Trailblazer' : 'Lanewright';
+    const text = stats.pathfinders ? 'Pathfinder of the week' : stats.trails ? 'Trailblazer' : stats.names ? 'Lanewright' : '';
+    if (!text) return c.json({ error: 'Earn a credit first: win a week, help wear in a lane or name one.' }, 409);
     await reddit.flair(text);
     return c.json({ text });
   });

@@ -2,17 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { createWendApp } from '../src/server/app';
 import { selectName } from '../src/server/services/names';
 import { memoryStore } from '../src/server/services/store';
-import { costs } from '../src/shared/engine/costs';
-import { shortest } from '../src/shared/engine/pathfind';
+import { boardFor } from '../src/shared/engine/costs';
+import { solve } from '../src/shared/engine/delivery';
+import { neighbors } from '../src/shared/engine/route';
 import { unpack } from '../src/shared/engine/snapshot';
-import { generateWorld } from '../src/shared/engine/terrain';
-import type { Today } from '../src/shared/protocol';
+import { ROUTE_LIMIT } from '../src/shared/engine/types';
+import type { Ghosts, Today } from '../src/shared/protocol';
 
 function fixture() {
   let time = Date.parse('2026-11-18T12:00:00Z');
   const seed = 't5_wendtest';
-  const ctx: { seed: string; community: string; user?: string; day?: number } = {
-    seed, community: 'wendtest', user: 't2_a',
+  const ctx: { seed: string; community: string; user?: string; name?: string; day?: number } = {
+    seed, community: 'wendtest', user: 't2_a', name: 'alder',
   };
   const store = memoryStore();
   const reddit = {
@@ -31,12 +32,23 @@ function fixture() {
     body: data !== undefined ? JSON.stringify(data) : undefined,
   });
   const today = async (): Promise<Today> => (await get('/api/today')).json();
+  const ghosts = async (): Promise<Ghosts> => (await get('/api/ghosts')).json();
+  // The client never sees par before walking, so tests solve the round themselves
+  // from the public world and edition, as a perfect player would.
   function parRoute(value: Today) {
-    const { start, goal, weather } = value.edition.errand;
-    return shortest(costs(generateWorld(seed), unpack(value.edition.tiers), weather), start, goal)!.route;
+    const { errand, tiers } = value.edition;
+    return solve(boardFor(value.world, unpack(tiers), errand.weather, errand.rules), errand)!.route;
   }
+  // The same route with a step out and back at the start: valid, but slower.
+  function slowRoute(value: Today) {
+    const { errand, tiers } = value.edition;
+    const route = parRoute(value);
+    const [aside] = neighbors(boardFor(value.world, unpack(tiers), errand.weather, errand.rules), route[0])[0];
+    return [route[0], aside, ...route];
+  }
+  const as = (user: string, name: string) => { ctx.user = user; ctx.name = name; };
   return {
-    ctx, reddit, get, post, today, parRoute,
+    ctx, reddit, get, post, today, ghosts, parRoute, slowRoute, as,
     tomorrow() { time += 86_400_000; },
     later(ms: number) { time += ms; },
   };
@@ -47,7 +59,10 @@ describe('Wend app', () => {
     const { post, reddit } = fixture();
     const results = await Promise.all([post('/internal/on/install'), post('/internal/on/install')]);
     expect(results.every((r) => r.ok)).toBe(true);
-    expect(reddit.createPost).toHaveBeenCalledExactlyOnceWith('Day 1 · Gate → Well', 1);
+    expect(reddit.createPost).toHaveBeenCalledTimes(1);
+    const [title, day] = reddit.createPost.mock.calls[0];
+    expect(day).toBe(1);
+    expect(title).toMatch(/^Wednesday · 2 deliveries in [A-Z][a-z]+ · Day 1$/);
     expect(await (await post('/internal/menu/today')).json()).toEqual({ navigateTo: '/r/wendtest/comments/post1/' });
     expect(reddit.createPost).toHaveBeenCalledTimes(1);
   });
@@ -75,6 +90,20 @@ describe('Wend app', () => {
     expect(reddit.createPost).toHaveBeenCalledTimes(2);
   });
 
+  it('hides par, best route and insight until the player has walked', async () => {
+    const { today, parRoute, post } = fixture();
+    const data = await today();
+    expect(data.edition.errand).toMatchObject({ par: 0, best: '', insight: 0 });
+    expect(data.edition.errand.parcels.length).toBe(2);
+    expect(data.world.valley).toEqual(data.edition.valley);
+    const { walk } = await (await post('/api/walk', { day: 1, route: parRoute(data) })).json();
+    const after = await today();
+    expect(after.edition.errand.par).toBe(walk.time);
+    expect(after.edition.errand.best).not.toBe('');
+    expect(after.walk?.stars).toBe(3);
+    expect(after.stats.perfects).toBe(1);
+  });
+
   it('validates score on the server and accepts one scored walk under simultaneous submissions', async () => {
     const { today, parRoute, post, get } = fixture();
     const data = await today();
@@ -86,7 +115,7 @@ describe('Wend app', () => {
     for (const response of results) {
       expect(response.ok).toBe(true);
       const result = await response.json();
-      expect(result.walk.time).toBe(data.edition.errand.par);
+      expect(result.walk.stars).toBe(3);
       expect(result.stats.total).toBe(1);
     }
     expect((await today()).players).toBe(1);
@@ -101,6 +130,8 @@ describe('Wend app', () => {
     const data = await today();
     expect((await post('/api/walk', { day: 1, route: [data.edition.errand.start, data.edition.errand.goal] })).status).toBe(409);
     expect((await post('/api/walk', { day: 1, route: [1, 1.4] })).status).toBe(400);
+    expect((await post('/api/walk', { day: 1, route: new Array(ROUTE_LIMIT + 1).fill(data.edition.errand.start) })).status).toBe(400);
+    expect((await post('/api/walk', { day: 1, route: parRoute(data).slice(0, -1) })).status).toBe(409);
     ctx.day = 1;
     expect((await post('/api/walk', { day: 2, route: parRoute(data) })).status).toBe(400);
     ctx.user = undefined;
@@ -122,7 +153,9 @@ describe('Wend app', () => {
     expect(next.edition.day).toBe(2);
     expect(next.closed).toBe(false);
     expect(reddit.createPost).toHaveBeenCalledTimes(2);
-    expect(await (await get('/api/rewind?day=1')).json()).toEqual(early.edition);
+    const rewound = await (await get('/api/rewind?day=1')).json();
+    expect(rewound).toMatchObject({ day: 1, date: early.edition.date, tiers: early.edition.tiers, valley: early.edition.valley });
+    expect(rewound.errand.par).toBeGreaterThan(0);
     ctx.day = 1;
     expect((await today()).closed).toBe(true);
     expect((await get('/api/ghosts')).status).toBe(200);
@@ -136,11 +169,74 @@ describe('Wend app', () => {
     expect((await post('/api/share')).ok).toBe(true);
     expect((await post('/api/share')).ok).toBe(true);
     expect(reddit.share).toHaveBeenCalledTimes(1);
-    expect(reddit.share.mock.calls[0][0]).toMatch(/Gate → Well/);
+    expect(reddit.share.mock.calls[0][0]).toMatch(/^Wend · Wednesday in [A-Z][a-z]+\n\n📦📦 ★★★ \d+\.\d\ds, a perfect route\.$/);
     expect((await post('/api/flair')).status).toBe(409);
     expect((await post('/api/forget')).ok).toBe(true);
     expect((await today()).walk).toBeNull();
     expect((await today()).stats.total).toBe(0);
+  });
+
+  it('ranks today by time with ties to whoever walked first, and shows names', async () => {
+    const { today, ghosts, parRoute, slowRoute, post, as, later } = fixture();
+    const data = await today();
+    await post('/api/walk', { day: 1, route: slowRoute(data) });
+    later(60_000);
+    as('t2_b', 'birch');
+    await post('/api/walk', { day: 1, route: parRoute(data) });
+    later(60_000);
+    as('t2_c', 'cedar');
+    await post('/api/walk', { day: 1, route: parRoute(data) });
+    const board = await ghosts();
+    expect(board.leaders.map(({ name, stars, you }) => [name, stars, you])).toEqual([
+      ['birch', 3, false], ['cedar', 3, true], ['alder', board.leaders[2].stars, false],
+    ]);
+    expect(board.leaders[2].time).toBeGreaterThan(board.leaders[0].time);
+    expect(board.rank).toBe(2);
+    expect(board.walkers).toBe(3);
+    expect(board.par).toBe(board.leaders[0].time);
+    expect((await today()).leader).toBe(board.par);
+  });
+
+  it('opens a new valley each Monday and names the week’s Pathfinder', async () => {
+    const { today, ghosts, parRoute, slowRoute, post, as, tomorrow, ctx, get } = fixture();
+    await post('/internal/on/install');
+    const first = await today();
+    // Wednesday to Sunday in the first valley: alder walks perfectly, birch slowly.
+    for (let day = 1; day <= 5; day++) {
+      const data = await today();
+      expect(data.edition.valley).toEqual(first.edition.valley);
+      expect(data.edition.weekday).toBe(day + 1);
+      as('t2_a', 'alder');
+      await post('/api/walk', { day, route: parRoute(data) });
+      as('t2_b', 'birch');
+      await post('/api/walk', { day, route: slowRoute(data) });
+      if (day === 5) {
+        expect(data.edition.errand.parcels).toHaveLength(5);
+        const { weekly } = await ghosts();
+        expect(weekly.map(({ name, days }) => [name, days])).toEqual([['alder', 5], ['birch', 5]]);
+        expect(weekly[0].points).toBe(500);
+      }
+      tomorrow();
+      await post('/internal/cron/reset');
+    }
+    const monday = await today();
+    expect(monday.edition.day).toBe(6);
+    expect(monday.edition.weekday).toBe(0);
+    expect(monday.edition.valley.monday).toBe(monday.edition.date);
+    expect(monday.edition.valley).not.toEqual(first.edition.valley);
+    expect(monday.world.name).not.toBe(first.world.name);
+    expect(unpack(monday.edition.tiers).every((tier) => tier === 0)).toBe(true);
+    as('t2_a', 'alder');
+    expect(monday.stats.pathfinders ?? 0).toBe(0);
+    expect((await today()).stats.pathfinders).toBe(1);
+    expect(await (await post('/api/flair')).json()).toEqual({ text: 'Pathfinder of the week' });
+    as('t2_b', 'birch');
+    expect((await today()).stats.pathfinders ?? 0).toBe(0);
+    // The closing day keeps its own valley in the archive.
+    const sunday = await (await get('/api/rewind?day=5')).json();
+    expect(sunday.valley).toEqual(first.edition.valley);
+    ctx.day = 5;
+    expect((await today()).world.name).toBe(first.world.name);
   });
 
   it('takes the highest-scored valid lane name, breaking ties by time', () => {
