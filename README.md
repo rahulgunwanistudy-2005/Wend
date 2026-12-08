@@ -1,24 +1,39 @@
-# Wend: one line a day, and your subreddit wears its own paths
+# Wend: a new valley every Monday, a new round of deliveries every day
 
-![Thirty simulated editions of Wend](docs/assets/rewind-simulation.gif)
+![Twenty simulated days of Wend across three weekly valleys](docs/assets/rewind-simulation.gif)
 
-**Try the demo, no account needed:** https://wend-demo.onrender.com (simulated, labelled village history; the real game runs inside Reddit).
+**Try the demo, no account needed:** https://wend-demo.onrender.com (simulated, labelled walkers and history; the real game runs inside Reddit).
 
-Wend is a daily walking puzzle for Reddit communities. Draw one line for today's errand, compare it with par, and see where everyone else walked. At midnight UTC, the ground people crossed most wears into paths, lanes and footbridges, and the top-voted reply names each new lane. Each subreddit grows its own village.
+Wend is a daily route puzzle for Reddit communities. Each day you get a round of parcels to deliver across a hand-drawn valley. Draw one line from A that hands every parcel to its door, then finish at B. The order is yours to find. Par is the exact best time, and it stays hidden until you walk.
 
-In a simulated month with 36 walkers a day, footsteps on worn ground rose from 27% in week one to 89% in week four. [Gallery](docs/gallery) · [Devpost write-up and video script](docs/SUBMISSION.md)
+Your subreddit's walks wear the ground. Busy ground becomes paths, then lanes, and busy fords become footbridges, so the roads you all made yesterday are there today, but the doors have moved. On Monday a new valley appears, and no layout comes back within four months.
+
+The week gets harder. Monday is two parcels. Then come pickups, a ferry, hillsides, opening hours, a carry limit, and on Sunday all of it at once. Every round is generated so that the best route beats the obvious plans: in our simulation, the gap between par and the best simple strategy grows from 6% on Monday to 26% on Sunday. The creative route wins the leaderboard.
+
+[Gallery](docs/gallery) · [Devpost write-up and video script](docs/SUBMISSION.md)
 
 ## Play
 
-1. Open today's Wend post and choose **Walk today’s errand**.
-2. Draw from **A** to **B**. Pull back over the line to erase it, or choose **Reset line**.
-3. Choose **Walk**. The result shows your time, stars, streak, and a replay of the community's routes.
+1. Open today's Wend post and choose **Play today's round**. A card explains the new rule of the day.
+2. Draw from **A**. The line locks with a chime at each stop where a parcel is picked up or handed over. Pull back over the line to erase it, or use **Undo stop** and **Reset**.
+3. When every parcel is delivered, finish at **B** and choose **Walk**. You get your time, stars and par, and Wend tells you what the best route did differently.
+4. See today's leaderboard (ties go to whoever walked first) and this week's (up to 100 points a day). The week's leader earns Pathfinder of the week flair when the valley changes.
 
-You can use the arrow keys on the map. Q, E, Z and C move diagonally. Backspace removes a step. Lower-cost ground and better crossings save time. Everyone uses the same map and costs for that edition.
+On the map, arrow keys move, Q, E, Z and C move diagonally, F takes the ferry from a jetty, and Backspace removes a step.
 
-On Day 1, the errand runs from the Gate to the Well. In later editions, repeated traffic creates shortcuts. A new lane can open a naming thread where Reddit votes choose its name. Players who helped create a lane or wrote a winning name can choose to wear their earned flair. Rewind shows how the village changed since the first edition.
+| Day | Round | New today |
+| --- | --- | --- |
+| Monday | 2 parcels | Deliveries, in a new valley |
+| Tuesday | 3 parcels | Pickups: collect a parcel before you can deliver it |
+| Wednesday | 3 parcels | The ferry: a fixed-time crossing between two jetties |
+| Thursday | 4 parcels | Hillsides: downhill is fast, uphill is slow |
+| Friday | 4 parcels | Opening hours: arrive early and you wait on the step |
+| Saturday | 4 parcels | Two hands: carry at most two |
+| Sunday | 5 parcels | The Grand Errand: everything, carry at most three |
 
-The result card separates player walks from simulated villagers. The local demo, cover and animation use labelled simulated history. Each real installation starts as a fresh village.
+When a lane forms, Wend opens a comment thread and the top-voted reply names it on the map. Rewind scrubs every valley your subreddit has walked.
+
+The local demo, cover and animation use labelled simulated walkers and history. Each real installation starts with a fresh valley and no walkers.
 
 ## Run locally
 
@@ -27,21 +42,19 @@ Use Node 24.18 or newer.
 ```sh
 npm ci
 npm run verify
-npm run simulate -- --days 30 --players 40
+npm run simulate -- --days 21 --players 30
 ```
 
-`npm run preview` builds the standalone demo into `dist/preview`. Add `?days=1` to `?days=40` or `?seed=any-name` to the demo URL to view another day or village. `npm run video` records the sub-60-second video from the demo (see [SUBMISSION.md](docs/SUBMISSION.md)). Open `dist/preview/index.html` directly or serve the folder as a static site; `render.yaml` deploys it to Render. The demo uses labelled simulated history, stores its walk and sound setting in local browser storage, and makes no network requests.
+`npm run preview` builds the standalone demo into `dist/preview`. Add `?days=1` to `?days=40` or `?seed=any-name` to the demo URL to open another day or village. `npm run video` records the sub-60-second video from the demo (see [SUBMISSION.md](docs/SUBMISSION.md)). `render.yaml` deploys the demo to Render. The demo stores its walk and sound setting in local browser storage and makes no network requests.
 
-`npm test` runs 17 tests: engine unit tests, fast-check properties (no valid route beats par; malformed routes are always rejected), and Hono route tests against an in-memory Redis double covering one scored walk per player, idempotent nightly resets, Reddit write recovery and lane naming.
+`npm test` runs 24 tests: engine unit tests (calendar, valley rotation with no repeat inside 16 weeks across two years, step costs, ferry encoding, deliveries, waits, carry limits, exact par for every weekday), fast-check properties (800 random delivery routes, none beat par; corrupted routes are always rejected), and Hono route tests against an in-memory Redis double (hidden par, one scored walk per player, leaderboards and ties, the Monday rollover with Pathfinder credit, idempotent nightly resets and Reddit write recovery).
 
 ## Install and moderate on Reddit
 
-Sign in with `npm run login`. Once the app name is confirmed, run `npx devvit@latest upload` and `npm run playtest` in your test subreddit. Installation creates the first post. **Open today’s Wend** in the subreddit moderator menu finds the current post or opens a new edition when due. Use **Remove Wend lane name from this reply** on the winning Reddit comment to clear its map label. Wend also clears a label when Reddit delivers the comment's deletion event.
+Sign in with `npm run login`. Once the app name is confirmed, run `npx devvit@latest upload` and `npm run playtest` in your test subreddit. Installation creates the first post. **Open today’s Wend** in the subreddit moderator menu finds the current post or opens a new round when due. Use **Remove Wend lane name from this reply** on a winning comment to clear its map label.
 
-Use the game’s **Walk data** disclosure to erase stored routes and stats for the current subreddit. Shared native Reddit comments can be removed in Reddit. Use the installation subreddit's moderator contact for game or lane-name reports.
+Use the game’s **Walk data** disclosure to erase stored routes and stats for the current subreddit. Leaderboards show Reddit usernames and times; replays show routes without names.
 
-The app evaluates route continuity and time on the server. Redis keeps the daily snapshots and player records within each installation. The scheduled reset seals the old board, applies wear, and writes the next edition before posting it.
+The server builds every valley and round, keeps par hidden until the player has walked, and scores each route itself. Redis keeps the daily snapshots and player records within each installation. The scheduled reset seals the old day, applies wear, opens a new valley on Mondays, and writes the next round before posting it.
 
-Devvit Journeys record one journey per play: it starts on the first stroke, progresses at the recorded walk and the reveal, and completes when the result card appears.
-
-[Architecture](docs/ARCHITECTURE.md) · [Devvit verification](docs/VERIFIED_APIS.md) · [Art direction](docs/ART.md) · [Submission draft](docs/SUBMISSION.md) · [Progress](PROGRESS.md)
+[Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Devvit verification](docs/VERIFIED_APIS.md) · [Art direction](docs/ART.md) · [Submission](docs/SUBMISSION.md) · [Progress](PROGRESS.md)

@@ -5,6 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export WORK="${WORK:-$PWD/media/video-work}" PORT="${PORT:-4180}"
 VOICE="${VOICE:-Daniel}"
+if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "Port $PORT is already in use; a stale server would record the wrong build. Stop it or set PORT." >&2; exit 1
+fi
 rm -rf "$WORK" && mkdir -p "$WORK/stage" "$WORK/vo"
 npm run preview >/dev/null
 cp dist/preview/game.html assets/fonts/*.woff2 scripts/video/stage.html "$WORK/stage/"

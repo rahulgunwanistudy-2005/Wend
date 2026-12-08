@@ -21,17 +21,17 @@ Notes from studying Marc Donovici (devpost.com/Marc-Dvci): 36 projects, 1st at A
 
 | Pattern | Wend before | Wend now |
 | --- | --- | --- |
-| Benefit title | "Wend" | "Wend: one line a day, and your subreddit wears its own paths" |
-| Named person in the video | none | a player walking today's errand in a small subreddit |
-| Hard number | none | measured numbers from the 30-day simulation and property tests |
+| Benefit title | "Wend" | "Wend: a new valley every Monday, a new round of deliveries every day" |
+| Named person in the video | none | a player drawing Friday's round in a small subreddit |
+| Hard number | none | par beats the obvious plan by 6% on Monday and 26% on Sunday (simulated), plus property tests |
 | Honest labels | in README | spoken and on screen ("simulated history") |
 | Captioned gallery | cover and GIF | captioned stills for each moment |
 | Platform table | prose | Devvit surface to use table |
-| Closing line | none | "Wend. Every walk leaves a trace." |
+| Closing line | none | "Wend. Find the better way." |
 
 ## Where we can beat him
 
 - **Our judges may not play.** Marc's videos run three minutes; ours must land in under 60 seconds, and the first 30 decide it. Every shot has to be the product moving, and the hook has to be in the first five seconds.
-- **We have a visual he does not: Rewind.** A meadow turning into a town is the strongest single shot in either portfolio. It goes early, not at the end.
+- **We have a visual he does not: a valley worn in by its players.** Monday's fresh valley fading into Sunday's roads is the strongest single shot in either portfolio. It goes first.
 - **Our evidence can be live.** Anyone can open the demo link and play in ten seconds without an account. Put the link on the title card and in the first line of the write-up.
 - **Captions are burned in.** Feed video autoplays muted; the story must read with sound off.

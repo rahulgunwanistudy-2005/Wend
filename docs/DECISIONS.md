@@ -24,3 +24,12 @@
 - Replace seeded property loops with fast-check properties now that it installs: random goal-leaning walks never beat par, and random gapped, repeated or impassable routes are always rejected.
 - Fix a stuck daily post. A failed `submitCustomPost` left the claim as `pending` forever, so recovery searched Reddit on every tick and never retried. Claims now carry their timestamp. If recovery finds nothing and the claim is over 10 minutes old, the write is retried under a fresh claim. Writes without a recovery search (player share comments) still never retry, so a lost response cannot post a player's comment twice.
 - Host the standalone demo as a static site on Render so judges and playtesters can try Wend without a Reddit account. The demo build sets `window.WEND_DEMO`, so it uses simulated, labelled history on any host and sends no API or analytics requests. Reddit remains the real game; the Render page is a labelled demo.
+
+## Dec 8, 2026
+
+- Rahul judged the walk-from-A-to-B game "borderline boring": with one start and one finish there was nothing to decide. Keep the worn roads and Reddit layer, and make each day a round of deliveries whose best order is the puzzle. A subreddit-versus-subreddit game is a separate, later project on the same engine (Devvit's `redis.global` makes cross-installation state possible).
+- A new valley every Monday, never repeating a layout within 16 weeks (Jaccard overlap under 0.4 on terrain and landmarks). Roads worn in earlier in the week stay; doors and pickups move daily.
+- Creativity and difficulty rise through the week: one new rule a day (pickups, ferry, hillsides, opening hours, carry two, then everything with carry three) and a rising insight target. "Insight" compares par with human-like habits rather than with other exact algorithms, because the first version of the filter compared optimal algorithms and found no gap.
+- Keep par hidden until the player walks (Rahul's call). The feed and splash still show the fastest time so far as a time to beat.
+- Stars tighten to 3★ within 2% of par and 2★ within 12%, since par is now exact and reachable.
+- The server sends the world in `/api/today`. A seeded generator using `sort(() => rand() - .5)` produced different rounds in Node and the browser; shuffles now use Fisher–Yates, and clients no longer regenerate today's world.

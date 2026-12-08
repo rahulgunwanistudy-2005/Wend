@@ -25,7 +25,7 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
   border-left: 1px solid var(--line); padding-left: 26px; }
 #kicker { font: 600 13px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 0; min-height: 13px; }
 #cap { font: 34px/1.12 var(--serif); margin: 0; letter-spacing: -.005em; }
-#sub { font: 14px/1.35 var(--sans); color: var(--secondary); margin: 0; min-height: 19px; }
+#sub { font: 14px/1.45 var(--sans); color: var(--secondary); margin: 0; min-height: 19px; white-space: pre-line; }
 .swap { transition: opacity .28s ease; }
 .out { opacity: 0; }
 
@@ -79,45 +79,44 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
 
   <section id="hook" class="card">
     <div class="hookmap">
-      <img id="hook-before" src="day1.png" alt="">
-      <img id="hook-after" src="day20.png" alt="">
-      <p class="day fine" id="hook-day">Day 1 · open meadow</p>
+      <img id="hook-before" src="monday.png" alt="">
+      <img id="hook-after" src="sunday.png" alt="">
+      <p class="day fine" id="hook-day">Monday · a new valley</p>
     </div>
     <div>
       <div class="wordmark serif"><span>◇</span>Wend</div>
-      <p class="tag">One line a day.<br>Your subreddit wears<br>its own paths.</p>
-      <p class="fine">A daily walking puzzle for Reddit, built on Devvit.<br>Village history in this video is simulated.</p>
+      <p class="tag">A new valley every Monday.<br>A new round of deliveries<br>every day.</p>
+      <p class="fine">A daily route puzzle for Reddit, built on Devvit.<br>Walkers and history in this video are simulated.</p>
     </div>
   </section>
 
   <section id="results" class="card">
-    <p class="label">A simulated month · 36 walkers a day</p>
+    <p class="label">How much faster par is than the best obvious plan · simulated, 8 villages × 4 weeks</p>
     <div class="stats">
-      <div><div class="big">27%</div><p class="fine">of footsteps on worn ground in week one</p></div>
+      <div><div class="big">6%</div><p class="fine">on Monday</p></div>
       <div class="arrow">→</div>
-      <div><div class="big accent">89%</div><p class="fine">by week four, as the village learns its shortcuts</p></div>
+      <div><div class="big accent">26%</div><p class="fine">on Sunday. The creative order wins.</p></div>
     </div>
     <div class="rule fine">
-      <span><b>0 → 45</b> worn tiles by day 20</span>
-      <span><b>2</b> footbridges</span>
-      <span><b>400</b> random walks, no finished route beat par</span>
-      <span><b>17</b> tests, every score rechecked on the server</span>
+      <span><b>26% → 14%</b> of simulated walkers find a perfect route</span>
+      <span><b>800</b> random routes, none beat par</span>
+      <span><b>24</b> tests, every score rechecked on the server</span>
     </div>
   </section>
 
   <section id="villages" class="card">
-    <p class="label">Same rules, different seeds · day 20 of each, simulated</p>
-    <h2>Every subreddit grows a different village.</h2>
+    <p class="label">Three simulated weeks · the last day of each valley</p>
+    <h2>A new valley every Monday. No layout returns for four months.</h2>
     <div class="trio">
-      <figure><img src="v-alder.png" alt=""><figcaption class="fine">Alder Hollow</figcaption></figure>
-      <figure><img src="v-birch.png" alt=""><figcaption class="fine">Birch End</figcaption></figure>
-      <figure><img src="v-cedar.png" alt=""><figcaption class="fine">Cedar Ford</figcaption></figure>
+      <figure><img src="v-ashley.png" alt=""><figcaption class="fine">Ashley · fenmarsh</figcaption></figure>
+      <figure><img src="v-wrenford.png" alt=""><figcaption class="fine">Wrenford · river valley</figcaption></figure>
+      <figure><img src="v-elderdale.png" alt=""><figcaption class="fine">Elderdale · twin rivers</figcaption></figure>
     </div>
   </section>
 
   <section id="end" class="card">
     <div class="wordmark serif"><span>◇</span>Wend</div>
-    <p class="tag">Every walk leaves a trace.</p>
+    <p class="tag">Find the better way.</p>
     <p class="cta">Play the demo · wend-demo.onrender.com</p>
     <p class="fine" style="margin-top:22px">Built on Reddit’s Developer Platform · Devvit Web, Redis, scheduler, comments and flair</p>
   </section>
@@ -141,7 +140,7 @@ window.stage = {
     const clampX = Math.min(0, Math.max(1034 - 1100 * s, tx)), clampY = Math.min(0, Math.max(790 - 840 * s, ty));
     $('camera').style.transform = `translate(${clampX}px, ${clampY}px) scale(${s})`;
   },
-  hookGrow() { $('hook-after').style.opacity = 1; $('hook-before').style.opacity = 0; setTimeout(() => { $('hook-day').textContent = 'Day 20 · lanes, a named walk, footbridges'; }, 1600); },
+  hookGrow() { $('hook-after').style.opacity = 1; $('hook-before').style.opacity = 0; setTimeout(() => { $('hook-day').textContent = 'Sunday · roads worn in by the week’s walkers'; }, 1600); },
 };
 </script>
 </body>
