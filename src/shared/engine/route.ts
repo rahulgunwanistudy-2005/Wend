@@ -1,77 +1,119 @@
-import { AREA, TILE_COUNT_LIMIT, inBounds, tileAt, xy } from './types';
+import { AREA, ROUTE_LIMIT, inBounds, tileAt, xy } from './types';
 
-const directions = [
+// N, NE, E, SE, S, SW, W, NW. Slopes store their downhill direction as an index here.
+export const directions = [
   [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1],
-];
+] as const;
 
-export function stepCost(grid: readonly number[], from: number, to: number): number {
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 ||
-    from >= AREA || to >= AREA || !Number.isFinite(grid[from]) || !Number.isFinite(grid[to])) return Infinity;
+// A ferry crossing takes the same time whatever the weather.
+export const FERRY_TIME = 260;
+// Moving with the slope, a quarter turn off it, across it, against it.
+const slopeFactor = [.5, .75, 1, 1.35, 1.7];
+
+export interface Board {
+  grid: readonly number[];
+  slope: readonly number[] | null;
+  ferry: readonly [number, number] | null;
+}
+
+const valid = (tile: number) => Number.isInteger(tile) && tile >= 0 && tile < AREA;
+
+export function directionOf(from: number, to: number) {
+  const [x, y] = xy(from);
+  const [endX, endY] = xy(to);
+  return directions.findIndex(([dx, dy]) => x + dx === endX && y + dy === endY);
+}
+
+export function isFerry(board: Board, from: number, to: number) {
+  const ferry = board.ferry;
+  return Boolean(ferry && (ferry[0] === from && ferry[1] === to || ferry[1] === from && ferry[0] === to));
+}
+
+export function stepCost(board: Board, from: number, to: number): number {
+  const { grid } = board;
+  if (!valid(from) || !valid(to) || !Number.isFinite(grid[from]) || !Number.isFinite(grid[to])) return Infinity;
+  if (isFerry(board, from, to)) return FERRY_TIME;
   const [x, y] = xy(from);
   const [endX, endY] = xy(to);
   const dx = Math.abs(endX - x);
   const dy = Math.abs(endY - y);
   if (dx > 1 || dy > 1 || dx + dy === 0) return Infinity;
-  if (dx + dy === 1) return grid[to];
-  if (!Number.isFinite(grid[tileAt(endX, y)]) || !Number.isFinite(grid[tileAt(x, endY)])) return Infinity;
-  return Math.round(grid[to] * 1.4142135623730951);
+  let cost = grid[to];
+  if (dx + dy === 2) {
+    if (!Number.isFinite(grid[tileAt(endX, y)]) || !Number.isFinite(grid[tileAt(x, endY)])) return Infinity;
+    cost *= Math.SQRT2;
+  }
+  const downhill = board.slope?.[to] ?? -1;
+  if (downhill >= 0) {
+    const turn = Math.abs(directionOf(from, to) - downhill);
+    cost *= slopeFactor[Math.min(turn, 8 - turn)];
+  }
+  return Math.round(cost);
 }
 
-export function neighbors(grid: readonly number[], from: number): [number, number][] {
+export function neighbors(board: Board, from: number): [number, number][] {
   const [x, y] = xy(from);
   const result: [number, number][] = [];
   for (const [dx, dy] of directions) {
     if (!inBounds(x + dx, y + dy)) continue;
     const next = tileAt(x + dx, y + dy);
-    const cost = stepCost(grid, from, next);
+    const cost = stepCost(board, from, next);
     if (Number.isFinite(cost)) result.push([next, cost]);
+  }
+  const ferry = board.ferry;
+  if (ferry && (from === ferry[0] || from === ferry[1])) {
+    const other = from === ferry[0] ? ferry[1] : ferry[0];
+    const cost = stepCost(board, from, other);
+    if (Number.isFinite(cost)) result.push([other, cost]);
   }
   return result;
 }
 
+// Two base-36 characters for the first tile, then one digit per step. A ferry
+// crossing is written as 8 followed by the landing tile.
 export function encodeRoute(route: readonly number[]): string {
   if (!route.length) return '';
-  let encoded = route[0].toString(36).padStart(2, '0');
+  const tile = (value: number) => value.toString(36).padStart(2, '0');
+  let encoded = tile(route[0]);
   for (let i = 1; i < route.length; i++) {
-    const [x, y] = xy(route[i - 1]);
-    const [endX, endY] = xy(route[i]);
-    const digit = directions.findIndex(([dx, dy]) => x + dx === endX && y + dy === endY);
-    if (digit < 0) throw new Error('Route has a gap');
-    encoded += digit;
+    const digit = directionOf(route[i - 1], route[i]);
+    if (digit >= 0) encoded += digit;
+    else encoded += `8${tile(route[i])}`;
   }
   return encoded;
 }
 
 export function decodeRoute(encoded: string): number[] | undefined {
-  if (encoded.length > TILE_COUNT_LIMIT + 1 || !/^[0-9a-z]{2}[0-7]*$/.test(encoded)) return;
+  if (encoded.length > ROUTE_LIMIT * 3 || !/^[0-9a-z]{2}([0-7]|8[0-9a-z]{2})*$/.test(encoded)) return;
   const first = Number.parseInt(encoded.slice(0, 2), 36);
   if (first >= AREA) return;
   const route = [first];
-  for (const digit of encoded.slice(2)) {
+  for (let i = 2; i < encoded.length; i++) {
+    if (encoded[i] === '8') {
+      const landing = Number.parseInt(encoded.slice(i + 1, i + 3), 36);
+      if (landing >= AREA) return;
+      route.push(landing);
+      i += 2;
+      continue;
+    }
     const [x, y] = xy(route[route.length - 1]);
-    const [dx, dy] = directions[Number(digit)];
+    const [dx, dy] = directions[Number(encoded[i])];
     if (!inBounds(x + dx, y + dy)) return;
     route.push(tileAt(x + dx, y + dy));
   }
-  return route;
+  return route.length > ROUTE_LIMIT ? undefined : route;
 }
 
-export function routeTime(grid: readonly number[], route: readonly number[]): number {
+export function routeTime(board: Board, route: readonly number[]): number {
   let result = 0;
-  for (let i = 1; i < route.length; i++) result += stepCost(grid, route[i - 1], route[i]);
+  for (let i = 1; i < route.length; i++) result += stepCost(board, route[i - 1], route[i]);
   return result;
 }
 
-export function validateRoute(grid: readonly number[], route: readonly number[], start: number, goal: number): number | undefined {
-  if (route.length < 2 || route.length > TILE_COUNT_LIMIT ||
-      route[0] !== start || route[route.length - 1] !== goal || new Set(route).size !== route.length) return;
-  const time = routeTime(grid, route);
-  return Number.isFinite(time) ? time : undefined;
-}
-
+// Par is the exact best time, so three stars means within 2% of it.
 export function stars(time: number, par: number): number {
   if (!Number.isFinite(time) || time <= 0) return 0;
-  if (time * 100 <= par * 105) return 3;
-  if (time * 100 <= par * 120) return 2;
+  if (time * 100 <= par * 102) return 3;
+  if (time * 100 <= par * 112) return 2;
   return 1;
 }

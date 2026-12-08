@@ -1,4 +1,5 @@
-import type { Terrain, Weather, World } from './types';
+import type { Board } from './route';
+import type { Rules, Terrain, Weather, World } from './types';
 
 const base: Record<Terrain, number> = {
   grass: 91, meadow: 118, woods: 165, ford: 196, water: Infinity, rock: Infinity,
@@ -15,4 +16,13 @@ export function costs(world: World, tiers: ArrayLike<number>, weather: Weather):
     if (weather === 'snow') time += tier ? 17 : 29;
     return time;
   });
+}
+
+// The rules switch the valley's ferry and slopes on as the week goes on.
+export function boardFor(world: World, tiers: ArrayLike<number>, weather: Weather, rules?: Pick<Rules, 'ferry' | 'slopes'>): Board {
+  return {
+    grid: costs(world, tiers, weather),
+    slope: rules?.slopes ? world.slope : null,
+    ferry: rules?.ferry ? world.ferry : null,
+  };
 }

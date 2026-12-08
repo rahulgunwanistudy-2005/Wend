@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { crc32, deflateSync } from 'node:zlib';
-import { costs } from '../src/shared/engine/costs';
-import { shortest } from '../src/shared/engine/pathfind';
+import { decodeRoute } from '../src/shared/engine/route';
+import { generateWorld } from '../src/shared/engine/terrain';
 import { errandTitle } from '../src/shared/engine/village';
 import { unpack } from '../src/shared/engine/snapshot';
 import { simulate } from '../src/shared/engine/simulate';
@@ -71,17 +71,30 @@ function arg(name: string, fallback: number, lo: number, hi: number) {
 
 const days = arg('--days', 30, 1, 90);
 const people = arg('--players', 40, 0, 200);
-const { world, archive } = simulate('wend-demo', days, people);
+const seed = 'wend-demo';
+const { archive } = simulate(seed, days, people);
 await mkdir('sim', { recursive: true });
 const ledger = archive.map((edition) => {
   const tiers = unpack(edition.tiers);
+  const world = generateWorld(seed, edition.valley);
   return {
     day: edition.day,
-    title: errandTitle(world, edition),
+    date: edition.date,
+    valley: world.name,
+    kind: edition.valley.kind,
+    title: errandTitle(edition),
     par: edition.errand.par,
-    parRoute: shortest(costs(world, tiers, edition.errand.weather), edition.errand.start, edition.errand.goal)!.route.map(xy),
+    insight: edition.errand.insight,
+    parRoute: decodeRoute(edition.errand.best)?.map(xy) ?? [],
     weather: edition.errand.weather,
     route: [xy(edition.errand.start), xy(edition.errand.goal)],
+    parcels: edition.errand.parcels.map((parcel) => ({
+      item: parcel.item,
+      from: parcel.from === null ? 'A' : world.landmarks.find((mark) => mark.tile === parcel.from)?.name,
+      to: world.landmarks.find((mark) => mark.tile === parcel.to)?.name,
+      opens: parcel.opens,
+    })),
+    rules: edition.errand.rules,
     pathTiles: tiers.filter((tier) => tier === 1).length,
     laneTiles: tiers.filter((tier) => tier === 2).length,
     bridgeTiles: tiers.filter((tier) => tier === 3).length,
@@ -89,7 +102,7 @@ const ledger = archive.map((edition) => {
   };
 });
 for (const edition of archive) {
-  await writeFile(`sim/day-${String(edition.day).padStart(2, '0')}.png`, png(world, edition));
+  await writeFile(`sim/day-${String(edition.day).padStart(2, '0')}.png`, png(generateWorld(seed, edition.valley), edition));
 }
 await writeFile('sim/summary.json', JSON.stringify({ source: 'simulation', peoplePerDay: people, ledger }, null, 2) + '\n');
 console.log(`Rendered ${days} simulated editions with ${people} synthetic walks per day.`);

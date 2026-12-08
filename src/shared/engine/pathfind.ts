@@ -1,9 +1,9 @@
 import { AREA } from './types';
-import { neighbors } from './route';
+import { neighbors, type Board } from './route';
 
 type Node = [number, number];
 
-class MinHeap {
+export class MinHeap {
   private readonly nodes: Node[] = [];
 
   push(node: Node) {
@@ -35,29 +35,47 @@ class MinHeap {
   }
 }
 
-export function shortest(grid: readonly number[], start: number, goal: number,
-  penalties?: readonly number[]): { route: number[]; time: number } | undefined {
-  if (!Number.isFinite(grid[start]) || !Number.isFinite(grid[goal])) return;
-  const best = new Float64Array(AREA).fill(Infinity);
-  const parents = new Int16Array(AREA).fill(-1);
-  const queue = new MinHeap();
-  best[start] = 0;
-  queue.push([start, 0]);
+export interface Field {
+  time: Float64Array;
+  parents: Int16Array;
+}
 
+// Every tile's best time from `start`, with parents to rebuild the route.
+export function field(board: Board, start: number, penalties?: readonly number[], stop?: number): Field {
+  const time = new Float64Array(AREA).fill(Infinity);
+  const parents = new Int16Array(AREA).fill(-1);
+  if (!Number.isFinite(board.grid[start])) return { time, parents };
+  const queue = new MinHeap();
+  time[start] = 0;
+  queue.push([start, 0]);
   for (let current = queue.pop(); current; current = queue.pop()) {
     const [tile, score] = current;
-    if (score !== best[tile]) continue;
-    if (tile === goal) {
-      const route = [goal];
-      for (let previous = parents[goal]; previous >= 0; previous = parents[previous]) route.push(previous);
-      return { route: route.reverse(), time: score };
-    }
-    for (const [next, cost] of neighbors(grid, tile)) {
+    if (score !== time[tile]) continue;
+    if (tile === stop) break;
+    for (const [next, cost] of neighbors(board, tile)) {
       const total = score + cost + (penalties?.[next] ?? 0);
-      if (total >= best[next]) continue;
-      best[next] = total;
+      if (total >= time[next]) continue;
+      time[next] = total;
       parents[next] = tile;
       queue.push([next, total]);
     }
   }
+  return { time, parents };
+}
+
+export function trace(found: Field, start: number, goal: number): number[] | undefined {
+  if (!Number.isFinite(found.time[goal])) return;
+  const route = [goal];
+  for (let previous = found.parents[goal]; previous >= 0 && route.length <= AREA; previous = found.parents[previous]) {
+    route.push(previous);
+    if (previous === start) break;
+  }
+  return route.at(-1) === start ? route.reverse() : undefined;
+}
+
+export function shortest(board: Board, start: number, goal: number,
+  penalties?: readonly number[]): { route: number[]; time: number } | undefined {
+  const found = field(board, start, penalties, goal);
+  const route = trace(found, start, goal);
+  return route && { route, time: found.time[goal] };
 }
