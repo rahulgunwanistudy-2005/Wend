@@ -1,5 +1,7 @@
 import { random } from '../../shared/engine/rng';
 import { unpack } from '../../shared/engine/snapshot';
+import { directions } from '../../shared/engine/route';
+import { shortName } from '../../shared/engine/terrain';
 import { AREA, HEIGHT, WIDTH, inBounds, tileAt, xy, type Edition, type Landmark, type World } from '../../shared/engine/types';
 
 const cell = 28;
@@ -34,6 +36,12 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   ctx.font = `${size}px "Instrument Serif", Georgia, serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  // Keep every label whole: names near the edge slide inward instead of being cut off.
+  // 14 clears the double frame drawn 6–9px in from the edge.
+  const half = ctx.measureText(text).width / 2 + 14;
+  const scale = ctx.getTransform().a || 1;
+  x = Math.min(Math.max(x, half), ctx.canvas.width / scale - half);
+  y = Math.min(Math.max(y, size / 2 + 12), ctx.canvas.height / scale - size / 2 - 12);
   ctx.lineWidth = 5;
   ctx.strokeStyle = paper;
   ctx.strokeText(text, x, y);
@@ -41,12 +49,17 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   ctx.fillText(text, x, y);
 }
 
-function building(ctx: CanvasRenderingContext2D, mark: Landmark) {
+export const clock = (centiseconds: number) => {
+  const seconds = Math.round(centiseconds / 100);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+};
+
+function building(ctx: CanvasRenderingContext2D, mark: Landmark, labelled: boolean) {
   const [x, y] = center(mark.tile);
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = paper;
-  dot(ctx, 0, 0, 13);
+  dot(ctx, 0, 0, mark.icon === 'cottage' ? 9.5 : 13);
   ctx.lineWidth = 1.65;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = ink;
@@ -84,9 +97,29 @@ function building(ctx: CanvasRenderingContext2D, mark: Landmark) {
       line(ctx, [[-10, -2], [0, -8], [10, -2], [7, -2], [7, 8], [-7, 8], [-7, -2], [-10, -2]]);
       line(ctx, [[3, -6], [3, -10], [6, -10], [6, -4]]);
       break;
+    case 'cottage':
+      ctx.fillStyle = '#d8c69a';
+      ctx.beginPath();
+      ctx.moveTo(-6, 6); ctx.lineTo(-6, -1); ctx.lineTo(0, -6); ctx.lineTo(6, -1); ctx.lineTo(6, 6); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.strokeRect(-1.5, 2, 3, 4);
+      break;
   }
   ctx.restore();
-  label(ctx, mark.name, x, y + 23);
+  if (labelled) label(ctx, shortName(mark), x, y + (mark.icon === 'cottage' ? 18 : 23), ink, mark.icon === 'cottage' ? 18 : 22);
+}
+
+function chevron(ctx: CanvasRenderingContext2D, tile: number, direction: number) {
+  const [cx, cy] = center(tile);
+  const [dx, dy] = directions[direction];
+  const length = Math.hypot(dx, dy);
+  const ux = dx / length, uy = dy / length;
+  ctx.strokeStyle = 'rgba(96,84,48,.42)';
+  ctx.lineWidth = 1.3;
+  for (const shift of [-3.5, 3.5]) {
+    const px = cx + ux * shift, py = cy + uy * shift;
+    line(ctx, [[px - ux * 3 - uy * 4, py - uy * 3 + ux * 4], [px + ux * 2, py + uy * 2], [px - ux * 3 + uy * 4, py - uy * 3 - ux * 4]]);
+  }
 }
 
 function baseMap(ctx: CanvasRenderingContext2D, world: World, edition: Edition) {
@@ -185,7 +218,27 @@ function baseMap(ctx: CanvasRenderingContext2D, world: World, edition: Edition) 
   ctx.fillStyle = 'rgba(65,59,31,.14)';
   for (let i = 0; i < 2100; i++) dot(ctx, rand() * w, rand() * h, rand() * .9);
 
-  for (const mark of world.landmarks) building(ctx, mark);
+  const { errand } = edition;
+  if (errand.rules?.slopes) {
+    for (let tile = 0; tile < AREA; tile++) if (world.slope[tile] >= 0 && !tiers[tile]) chevron(ctx, tile, world.slope[tile]);
+  }
+  if (errand.rules?.ferry && world.ferry) {
+    const [a, b] = world.ferry.map(center);
+    ctx.strokeStyle = '#5d4a33';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 5]);
+    line(ctx, [a, b]);
+    ctx.setLineDash([]);
+    for (const [x, y] of [a, b]) {
+      ctx.fillStyle = '#9b7a4f';
+      ctx.fillRect(x - 8, y - 5, 16, 10);
+      ctx.strokeStyle = '#5d4a33';
+      for (const plank of [-4, 0, 4]) line(ctx, [[x + plank, y - 5], [x + plank, y + 5]]);
+    }
+    label(ctx, 'Ferry', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 10, '#5d4a33', 18);
+  }
+  const stops = new Set(errand.parcels?.flatMap((parcel) => [parcel.to, parcel.from ?? -1]) ?? []);
+  for (const mark of world.landmarks) building(ctx, mark, mark.icon !== 'cottage' || stops.has(mark.tile));
   for (const lane of edition.lanes) {
     if (!lane.name) continue;
     const [x, y] = center(lane.anchor);
@@ -208,6 +261,10 @@ function baseMap(ctx: CanvasRenderingContext2D, world: World, edition: Edition) 
 
 export interface Marks {
   route?: number[];
+  // Parcel states while drawing or walking: 0 waiting, 1 carried, 2 delivered.
+  status?: number[];
+  best?: number[];
+  leader?: number[];
   hint?: number[];
   people?: number[][];
   villagers?: number[][];
@@ -254,6 +311,43 @@ export function createMap(canvas: HTMLCanvasElement) {
     line(ctx, [[px - 4, py + 4], [px, py + 1], [px + 4, py + 4]]);
   }
 
+  function tags(edition: Edition, status?: number[]) {
+    const { parcels, start, rules } = edition.errand;
+    if (!parcels) return;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    parcels.forEach((parcel, i) => {
+      const state = status?.[i] ?? 0;
+      const [x, y] = center(parcel.to);
+      const done = state === 2;
+      ctx.fillStyle = paper;
+      ctx.fillRect(x + 4, y - 22, 19, 19);
+      ctx.fillStyle = done ? '#e9dfc0' : accent;
+      ctx.fillRect(x + 5.5, y - 20.5, 16, 16);
+      ctx.font = '600 11px "IBM Plex Sans", sans-serif';
+      ctx.fillStyle = done ? accent : '#fff9e7';
+      ctx.fillText(done ? '✓' : String(i + 1), x + 13.5, y - 12);
+      if (parcel.opens && rules.hours && !done) label(ctx, `opens ${clock(parcel.opens)}`, x + 13, y - 30, accent, 15);
+      if (parcel.from !== null && state === 0) {
+        const [px, py] = center(parcel.from);
+        ctx.fillStyle = paper;
+        ctx.fillRect(px - 23, py - 22, 19, 19);
+        ctx.fillStyle = '#c1aa77';
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(px - 21.5, py - 20.5, 16, 16);
+        ctx.strokeRect(px - 21.5, py - 20.5, 16, 16);
+        ctx.fillStyle = ink;
+        ctx.fillText(String(i + 1), px - 13.5, py - 12);
+      }
+    });
+    const waiting = parcels.filter((parcel, i) => parcel.from === null && (status?.[i] ?? 0) === 0).length;
+    if (status && waiting) {
+      const [x, y] = center(start);
+      label(ctx, `${waiting} more at A`, x, y - 25, ink, 16);
+    }
+  }
+
   return {
     set(world: World, edition: Edition) {
       active = edition;
@@ -278,11 +372,17 @@ export function createMap(canvas: HTMLCanvasElement) {
         }
       }
       if (marks.hint) stroke(marks.hint, 'rgba(140,68,39,.57)', 3.3, [5, 8]);
+      if (marks.leader?.length) stroke(marks.leader, 'rgba(61,83,57,.55)', 4, [2, 6]);
+      if (marks.best?.length) {
+        stroke(marks.best, paper, 8);
+        stroke(marks.best, '#3d5339', 3.6, [9, 6]);
+      }
       if (marks.route?.length) {
         stroke(marks.route, paper, 10);
         stroke(marks.route, accent, 5);
         if (marks.walker !== undefined) pawn(marks.route, marks.walker);
       }
+      if (marks.endpoints !== false) tags(active, marks.status);
       if (marks.endpoints !== false) {
         for (const [tile, letter] of [[active.errand.start, 'A'], [active.errand.goal, 'B']] as const) {
           const [x, y] = center(tile);
