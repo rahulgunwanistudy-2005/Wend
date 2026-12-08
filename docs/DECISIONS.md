@@ -33,3 +33,14 @@
 - Keep par hidden until the player walks (Rahul's call). The feed and splash still show the fastest time so far as a time to beat.
 - Stars tighten to 3★ within 2% of par and 2★ within 12%, since par is now exact and reachable.
 - The server sends the world in `/api/today`. A seeded generator using `sort(() => rand() - .5)` produced different rounds in Node and the browser; shuffles now use Fisher–Yates, and clients no longer regenerate today's world.
+
+## Dec 9, 2026
+
+Rahul played the first live round on Reddit and asked for seven changes. Each one, and what we did:
+
+- **Too easy, and everyone would tie at par.** Rounds now keep the most creative of 48 candidates instead of the first that passes; each weekday gets more parcels (3 on Monday, 4 midweek, 5 from Friday). Three stars now means matching par exactly, two means within 5% (it was 2% and 12%). Day one uses its real weekday's plan; it had always used Monday's, which is why Tuesday felt like Monday.
+- **The other structures felt useless.** Spare cottages and landmarks now hold powers, at most one of each per day: the clock (10s off the score but not the clock that opening hours read), the horse (every later step costs 60%, rounded per tile) and the rope (water costs 2.05s and rock 2.35s per step). The solver adds a bit per power to its state and keeps one set of distance fields per movement mode; it stays exact because powers only make later legs cheaper. A new "grab every power first" habit joins the trap check, so powers are a decision rather than a checklist.
+- **Don't ask players to finalise.** A run locks in the moment it is complete. The server keeps each player's best and its time; ties go to whoever set the time first. Stats count the day once.
+- **Hide routes while the day is open.** With unlimited retries, showing par or the best route after a first run would hand everyone three stars. Par, the best route, the heat map, the leader's route and other players' lines stay hidden until the day closes; only the leaderboard and rank show while it is open.
+- **Too much on screen, especially on phones.** The game is now a thin bar, the map, and one compact strip (time, best, parcel and power chips, undo and reset). The day's rule floats on the map until it is dismissed. Rewind and How to play moved into a ⋯ menu.
+- **Remove Walk data.** The button is gone. The `/api/forget` route stays so a player's data can still be erased on request.

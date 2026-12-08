@@ -4,7 +4,7 @@
 
 **Tagline (under 200 characters)**
 
-Deliver every parcel in one line, in the order you choose. Par stays hidden until you walk. Your subreddit's walks wear roads into a valley that changes every Monday.
+Deliver every parcel in one line. Pick the order and the powers worth the detour. Only a perfect route earns three stars. Your subreddit's walks wear roads into a new valley each week.
 
 **Try it in ten seconds, no account:** https://wend-demo.onrender.com (simulated, labelled walkers and history). The real game runs inside Reddit.
 
@@ -20,34 +20,34 @@ Our first version of Wend was only that: draw a line from A to B, and watch the 
 
 Each day, Wend posts a round of parcels on a hand-drawn valley map.
 
-1. **Plan.** Some parcels leave from A, some wait at landmarks to be picked up, and each goes to a numbered door. You choose the order.
-2. **Draw** one line from A. It locks with a chime at every stop where a parcel changes hands, and you finish at B. Woods are slow, worn roads are fast, and rivers are crossed at fords, bridges or the ferry.
-3. **Walk.** Par, the exact best time, stays hidden until you have walked. The server scores your route itself on that day's sealed board.
-4. **Reveal.** You see par, stars, and what the best route did differently ("After Chapel, the best route went to Orchard rather than Bakery"), and you can draw the best route and the leader's route over your own.
-5. **Compete.** Today's leaderboard ranks by time, ties to whoever walked first. The weekly board awards up to 100 points a day; the week's leader earns **Pathfinder of the week** flair.
+1. **Plan.** Some parcels leave from A, some wait at landmarks to be picked up, and each goes to a numbered door. Gold medallions on spare cottages are **powers**: the clock takes 10s off your time, the horse makes every later step 40% faster, and the rope lets you cross water and rocks. You choose the order, and which powers are worth the detour.
+2. **Draw** one line from A. It locks with a chime at every stop where a parcel changes hands or a power is taken, and you finish at B. Woods are slow, worn roads are fast, and rivers are crossed at fords, bridges, the ferry, or anywhere once you hold the rope.
+3. **Lock in.** The moment the round is complete, your time locks in. There is no submit button. Run again as often as you like; a faster run replaces your best. The server rescores every run on that day's sealed board.
+4. **Chase par.** Par, the exact best time, stays secret until the day ends, and so do the best route and other players' lines, so nobody can copy the winner. Three stars only for matching par; two within 5%.
+5. **Compete.** Today's leaderboard ranks each player's best run, ties to whoever set the time first. The weekly board awards up to 100 points a day; the week's leader earns **Pathfinder of the week** flair. When the day closes, the post shows par and the best route.
 6. **Wear.** Overnight, ground the community crossed most becomes paths, lanes and footbridges. Those roads stay for the rest of the week, but tomorrow's doors are different, so the best route changes every day. New lanes get names from the top-voted comment.
 7. **Move on.** Every Monday a new valley is generated, and no layout comes back within 16 weeks.
 
-The week climbs: Monday is two parcels, then pickups, the ferry, hillsides, opening hours, a carry limit, and on Sunday the Grand Errand with all of them.
+The week climbs: Monday is three parcels and the clock; then pickups and the horse, the ferry and the rope, hillsides, opening hours, a carry limit, and on Sunday the Grand Errand with all of them.
 
 ### Creative routes win, by construction
 
-Every round is generated and then tested before it is published. An exact solver (Dijkstra over position and parcel state) finds par. Wend then plays the round with simple human habits: the nearest door by eye, the nearest by straight line, and "stick to the roads". A round is kept only when par beats every habit by that weekday's target and, from Tuesday on, when the careful nearest-first order is a trap. If the obvious plan is good enough, the round is thrown away and another is drawn; after 48 draws Wend publishes the most creative candidate it found.
+Every round is generated and then tested before it is published. An exact solver (Dijkstra over position, parcel state and powers taken, with one distance field per movement mode) finds par. Wend then plays the round with simple human habits: the nearest door by eye, the nearest by straight line, "stick to the roads", the careful nearest-first order, and "grab every power first". Wend draws 48 candidate rounds and publishes the one where par beats the best habit by the widest margin, requiring that both nearest-first and powers-first are traps. Generation takes 50–300 ms per round.
 
 ### Built on Reddit's Developer Platform
 
 | Devvit surface | What Wend uses it for |
 | --- | --- |
 | Devvit Web, inline post entry | Splash with today's round and the time to beat in the feed; tapping opens the full-screen game |
-| Server endpoints (Hono) | Valley and round generation, hidden par, route scoring, leaderboards, Rewind and naming |
-| Redis | Each subreddit's valleys, daily snapshots, one walk per player per day, weekly totals |
+| Server endpoints (Hono) | Valley and round generation, hidden par, route scoring with powers, best-run leaderboards, Rewind and naming |
+| Redis | Each subreddit's valleys, daily snapshots, each player's best run of the day, weekly totals |
 | Scheduler | Midnight UTC reset applies wear, opens a new valley on Mondays and posts the next round; a 15-minute reconcile retries any failed post |
 | `submitCustomPost` | The daily round post, such as "Friday · 4 deliveries in Elderdale · Day 18" |
 | Comments and votes | Lane-naming threads; the top reply becomes the map label |
 | `onCommentDelete` trigger and a comment menu item | A deleted or moderator-removed winning reply takes its name off the map |
 | User flair | Opt-in Pathfinder of the week, Trailblazer and Lanewright flair |
 | Comments as the user | Optional "share my result" reply, only on tap |
-| Journeys | One journey per play: first stroke, walk, reveal, result card |
+| Journeys | One journey per play: first stroke, locked-in run, result card |
 
 ### Results
 
@@ -55,19 +55,21 @@ Measured with the shipped engine on simulated villages (`npm run simulate`; 8 vi
 
 | What we measured | Monday | Sunday |
 | --- | --- | --- |
-| How much faster par is than the best obvious plan (median) | **6%** | **26%** |
-| Simulated walkers who find a perfect route | **26%** | **14%** |
+| How much longer the best obvious plan takes than par (median) | **24%** | **78%** |
+| Simulated walkers who match par | **4.5%** | **0%** |
+
+Tuesday's median margin is 59%, and Wednesday to Sunday sit between 74% and 80%. The simulated walkers follow habits and do not plan powers, so a real player who plans can do much better; the point is that no simple habit comes close.
 
 | Check | Result |
 | --- | --- |
 | Most similar pair of valleys within 16 weeks, over two simulated years | 0.35 overlap (limit 0.40) |
-| Random valid delivery routes faster than par (property test) | **800 tried, none** |
+| Random valid delivery routes faster than par, powers included (property test) | **800 tried, none** |
 | Corrupted routes accepted (gaps, foreign tiles, unfinished) | **300 tried, none** |
-| Automated tests | **24**, including hidden par, ties, the Monday rollover and Reddit write recovery |
+| Automated tests | **26**, including each power's effect, hidden par, best-run locking, ties, the Monday rollover and Reddit write recovery |
 
 ### How we built it
 
-A pure TypeScript engine is shared by the Canvas client and the Hono server: seven valley archetypes on a 28 × 24 grid, integer centisecond costs, a ferry hop, hillside slopes, and a delivery runner that both the live estimate and the server score use. The server sends the day's world to the client, so every device draws exactly the board the server scores. We tuned the weekday targets by simulating months of rounds until the creative margin climbed steadily through the week.
+A pure TypeScript engine is shared by the Canvas client and the Hono server: seven valley archetypes on a 28 × 24 grid, integer centisecond costs, a ferry hop, hillside slopes, powers that switch the walker onto a faster or rope-passable board, and a delivery runner that both the live estimate and the server score use. The server sends the day's world to the client, so every device draws exactly the board the server scores. We tuned the weekday targets by simulating months of rounds until the creative margin climbed steadily through the week.
 
 ### A bug worth telling
 
@@ -75,7 +77,7 @@ The browser and the server once disagreed about the same day's round: the doors 
 
 ### Challenges
 
-Making "creative" measurable. Our first filter compared par with perfect algorithms and found no gap at all. Comparing par with the habits people actually use, and requiring a trap in the careful order, is what made the weekday ladder work. And every simulated thing, the walkers, the demo history, the example lane names, is labelled as simulated on screen.
+Making "creative" measurable. Our first filter compared par with perfect algorithms and found no gap at all. Comparing par with the habits people actually use, and requiring a trap in the careful order, is what made the weekday ladder work. Our first playtester then told us Tuesday was far too easy and that everyone would tie at par. Powers, keeping the most creative of 48 candidates, exact-par three stars and hiding every route until the day closes fixed both. And every simulated thing, the walkers, the demo history, the example lane names, is labelled as simulated on screen.
 
 ### What's next
 
@@ -96,12 +98,12 @@ Upload in this order from [`docs/gallery`](gallery). Reading the captions alone 
 | File | Caption |
 | --- | --- |
 | `01-new-valley.jpg` | Every Monday brings a new valley. By Sunday, the community's walks have worn roads into it. History in the demo is simulated. |
-| `02-draw.jpg` | Friday's round: four parcels, two waiting at landmarks, two doors that open late. Draw one line that delivers them all. |
-| `03-hidden-par.jpg` | Your time updates as you draw. Par, the exact best time, stays hidden until you walk. |
-| `04-week-rules.jpg` | One new rule a day: pickups, the ferry, hillsides, opening hours, a carry limit, then everything on Sunday. |
-| `05-reveal.jpg` | Then Wend shows par, what the best route did differently, and draws it over yours. Leaderboard walkers in the demo are simulated. |
+| `02-draw.jpg` | Friday's round: five parcels, two waiting at landmarks, doors that open late. Draw one line that delivers them all. |
+| `03-locked-in.jpg` | Finish and your time locks in. No submit button. Run again as often as you like; your best counts. |
+| `04-powers.jpg` | Gold medallions are powers: 10s off, a horse for speed, a rope across the water. The best route here takes all three. |
+| `05-new-best.jpg` | A new best at par earns three stars. Par and others' routes stay secret until the day ends. Leaderboard walkers in the demo are simulated. |
 | `06-roads-stay.jpg` | Roads worn in on earlier days stay all week. The doors move every day, so the best route changes. |
-| `07-results.jpg` | Rounds are built so creative routes win: par beats the best obvious plan by 6% on Monday and 26% on Sunday (simulated). |
+| `07-results.jpg` | Rounds are built so creative routes win: the best obvious plan takes 24% longer than par on Monday and 78% longer on Sunday (simulated). |
 | `08-valleys.jpg` | Three simulated weeks, three valleys. No layout returns within four months. |
 | `09-end.jpg` | Wend. Find the better way. |
 
@@ -109,23 +111,23 @@ Upload in this order from [`docs/gallery`](gallery). Reading the captions alone 
 
 Rebuild with `npm run video` (macOS `say`, ffmpeg and `npx playwright install chromium` once). The video is written to `media/wend-video.mp4` with captions in `media/wend-video.srt` and a thumbnail in `media/wend-thumbnail.jpg`; none are committed. `bash scripts/video/assets.sh` rebuilds the README cover and Rewind GIF.
 
-| Start | On screen | Narration |
-| --- | --- | --- |
-| 0:00 | Title card; Monday's fresh valley fades into the same valley on Sunday | This is Wend, a daily delivery puzzle for Reddit. Every Monday, your subreddit gets a new valley. |
-| 0:07 | The "Opening hours" card is dismissed; a fingertip draws Friday's round | Each day brings a round of parcels. Draw one line that delivers them all, in any order you like. |
-| 0:13 | The round completes at 73.25s; par reads Hidden | Par, the best possible time, stays hidden until you walk. |
-| 0:18 | Tap Walk; the walker delivers each parcel; the week's rules list beside it | The week gets harder: pickups, a ferry, hillsides, opening hours, a carry limit, and on Sunday, everything. |
-| 0:27 | Result: 2 stars, 1.95s over par, the explanation; the best route is drawn | Then Wend shows you par, and exactly where the best route went differently. |
-| 0:32 | Rewind steps Monday to Friday in the same valley | Your walks wear roads into the valley. They stay all week, but the doors move every day. |
-| 0:38 | Results card, 6% → 26% | Every round is built so creative routes win. By Sunday, the obvious plan is a quarter slower than par. |
-| 0:45 | Three valleys side by side | The week's leader earns Pathfinder flair. Then a new valley arrives, and no layout returns for four months. |
-| 0:53 | End card with the demo link | Wend. Find the better way. |
+| On screen | Narration |
+| --- | --- |
+| Title card; Monday's fresh valley fades into the same valley on Sunday | This is Wend, a daily delivery puzzle for Reddit. Every Monday, your subreddit gets a new valley. |
+| The "Opening hours" note is dismissed; a fingertip draws a nearest-first route through Friday's round | Each day brings a round of parcels. Draw one line that delivers them all, in any order you like. |
+| The run locks in by itself at 73.52s, one star; tap Run again | Finish, and your time locks in. Run again as often as you like. Your best counts. |
+| A second route takes the horse, the rope and the clock | Gold medallions are powers: ten seconds off, a fast horse, or a rope across the water. |
+| New best: 36.71s, three stars, #1 on the (simulated) leaderboard | Par stays secret until the day ends. Only a perfect route earns three stars. |
+| Rewind steps Monday to Friday in the same valley | Your walks wear roads into the valley. They stay all week, but the doors move every day. |
+| Results card, 24% → 78% | Every round is built so creative routes win. By Sunday, the obvious plan takes nearly eighty percent longer than par. |
+| Three valleys side by side | The week's leader earns Pathfinder flair. Then a new valley arrives, and no layout returns for four months. |
+| End card with the demo link | Wend. Find the better way. |
 
 The right-hand caption column carries every line, so the video reads with sound off. Each simulated element is labelled on screen.
 
 ## Before submitting
 
-- Upload the app once the name is confirmed, install it in a test subreddit under 200 members, and add the listing and demo post links above.
-- Run the five-player playtest. If there is time, recut the Draw and Reveal shots from the real Reddit post and rerun `npm run video`.
+- Add the demo post link from r/playwend_dev above.
+- Run the five-player playtest. If there is time, recut the drawing shots from the real Reddit post and rerun `npm run video`.
 - Upload the video to YouTube (unlisted is fine) with `media/wend-video.srt` as captions, complete the Devpost entry with the gallery above, and fill in the hackathon feedback survey.
 - Deadline: Dec 8, 6:00 pm PT (Dec 9, 7:30 am IST).

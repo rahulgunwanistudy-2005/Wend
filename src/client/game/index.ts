@@ -265,7 +265,7 @@ async function start() {
     if (panel === 'sending' || panel === 'archive') return;
     resume = panel;
     panel = 'archive';
-    for (const id of ['result', 'boards', 'closed', 'rule', 'tools']) show(id, false);
+    for (const id of ['result', 'boards', 'closed', 'rule', 'readout', 'chips']) show(id, false);
     show('archive-panel');
     set('instruction', '');
     slider.max = String(today.currentDay);
@@ -281,9 +281,10 @@ async function start() {
     show('archive-panel', false);
     status();
     panel = resume;
+    show('readout');
+    show('chips');
     drawEdition(edition);
     if (panel === 'closed') return presentClosed();
-    show('tools', Boolean(drawing));
     show('result', panel === 'result');
     paint();
   }

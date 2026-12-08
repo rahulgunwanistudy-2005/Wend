@@ -49,7 +49,7 @@ img { position: absolute; right: 32px; top: 140px; width: 750px; border: 1px sol
 </style></head><body><div class="frame">
 <header><div class="brand"><span>◇</span>Wend</div><div class="kicker">A daily delivery puzzle on Reddit</div></header>
 <h1>A new valley every Monday. <em>Find the better way.</em></h1>
-<div class="ladder"><b>Friday’s round · 4 parcels</b><br>Opening hours today. Par stays hidden until you walk; the creative order wins.</div>
+<div class="ladder"><b>Friday’s round · 5 parcels · 3 powers</b><br>Opening hours today. Take the horse, the rope or the clock, or not. Only a perfect route earns three stars.</div>
 <img src="assets/cover-map.png" alt="">
 <p class="note">Simulated walkers and history</p>
 <p class="caption">Elderdale, day 18: roads worn in since Monday.</p>

@@ -23,7 +23,7 @@ Notes from studying Marc Donovici (devpost.com/Marc-Dvci): 36 projects, 1st at A
 | --- | --- | --- |
 | Benefit title | "Wend" | "Wend: a new valley every Monday, a new round of deliveries every day" |
 | Named person in the video | none | a player drawing Friday's round in a small subreddit |
-| Hard number | none | par beats the obvious plan by 6% on Monday and 26% on Sunday (simulated), plus property tests |
+| Hard number | none | the best obvious plan takes 24% longer than par on Monday and 78% on Sunday (simulated), plus property tests |
 | Honest labels | in README | spoken and on screen ("simulated history") |
 | Captioned gallery | cover and GIF | captioned stills for each moment |
 | Platform table | prose | Devvit surface to use table |

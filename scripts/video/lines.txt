@@ -1,9 +1,9 @@
 This is Wend, a daily delivery puzzle for Reddit. Every Monday, your subreddit gets a new valley.
 Each day brings a round of parcels. Draw one line that delivers them all, in any order you like.
-Par, the best possible time, stays hidden until you walk.
-The week gets harder: pickups, a ferry, hillsides, opening hours, a carry limit, and on Sunday, everything.
-Then Wend shows you par, and exactly where the best route went differently.
+Finish, and your time locks in. Run again as often as you like. Your best counts.
+Gold medallions are powers: ten seconds off, a fast horse, or a rope across the water.
+Par stays secret until the day ends. Only a perfect route earns three stars.
 Your walks wear roads into the valley. They stay all week, but the doors move every day.
-Every round is built so creative routes win. By Sunday, the obvious plan is a quarter slower than par.
+Every round is built so creative routes win. By Sunday, the obvious plan takes nearly eighty percent longer than par.
 The week's leader earns Pathfinder flair. Then a new valley arrives, and no layout returns for four months.
 Wend. Find the better way.

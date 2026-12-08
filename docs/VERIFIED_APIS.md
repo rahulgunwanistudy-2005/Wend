@@ -22,9 +22,9 @@ The implementation uses the installed Devvit 0.15.4 declarations (upgraded from 
 ## Live release checklist
 
 1. Done Dec 8: signed in as the app owner; `wend` was taken, so the app is registered as `playwend` (players still see "Wend"). [Playtest guide](https://developers.reddit.com/docs/guides/tools/playtest).
-2. Install in the private test subreddit and verify that the Day 1 post appears once. Open it in the feed and expand it from the button.
-3. Play one valid round, confirm par reads Hidden until the walk, attempt a duplicate, and compare the live estimate with the returned time. Test touch on iOS and Android, keyboard on web, and reduced motion. Observe five first-time players without coaching.
+2. Done Dec 9: installed in r/playwend_dev; the Day 1 post appears once and opens from the feed. v0.0.3 (powers, auto-locked runs, cleaner screen) is installed.
+3. Play one valid round, confirm it locks in without a button, run again slower and faster and check only the faster one is kept, confirm par and routes stay hidden while the day is open, and compare the live estimate with the returned time. Test touch on iOS and Android, keyboard on web, and reduced motion. Observe five first-time players without coaching.
 4. Confirm the midnight reset and a second manual run produce one new post and preserve the old snapshot. Let one reset cross a Monday and check the new valley, the archived Sunday and Pathfinder credit. Verify ghost replay on several real routes.
 5. Verify the new-lane comment, reply vote order, winning map label, reply deletion, user-sharing consent and earned flair. Verify player erasure.
-6. Journeys are wired (start on first stroke, progress 0.5 at the recorded walk and 0.8 at the reveal, complete end at the result card). On a playtest post, check the receipts in the network panel and confirm dashboard ingestion after Reddit approves the journey map.
-7. Capture actual splash, drawing, reveal and card states at 360 × 640, 390 × 844 and desktop sizes. Record native audio and frame timing. Then prepare the public demo post and submission video.
+6. Journeys are wired (start on first stroke, progress 0.5 at the locked-in run, end at the result card). On a playtest post, check the receipts in the network panel and confirm dashboard ingestion after Reddit approves the journey map.
+7. Capture actual splash, drawing, result and leaderboard states at 360 × 640, 390 × 844 and desktop sizes. Record native audio and frame timing. Then prepare the public demo post and submission video.
