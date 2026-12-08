@@ -5,12 +5,12 @@
     "dir": "dist/client",
     "entrypoints": {
       "default": {
-        "entry": "src/client/splash.html",
+        "entry": "splash.html",
         "height": "regular",
         "inline": true
       },
       "game": {
-        "entry": "src/client/game.html"
+        "entry": "game.html"
       }
     }
   },
