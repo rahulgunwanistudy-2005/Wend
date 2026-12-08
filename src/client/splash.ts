@@ -1,16 +1,17 @@
 import { WEEKDAYS } from '../shared/engine/calendar';
 import { NEW_TODAY } from '../shared/engine/errand';
-import { VALLEY_KINDS } from '../shared/engine/terrain';
+import type { Today } from '../shared/protocol';
 import { api, host, preview } from './game/api';
 import { createMap } from './game/render';
 
 const expand = document.querySelector<HTMLButtonElement>('#expand')!;
 const count = document.querySelector<HTMLElement>('#splash-count')!;
+const best = document.querySelector<HTMLElement>('#splash-best')!;
 const map = createMap(document.querySelector<HTMLCanvasElement>('#splash-map')!);
+const seconds = (centiseconds: number) => `${(centiseconds / 100).toFixed(2)}s`;
 
-void Promise.all([api.today(), host]).then(([today, reddit]) => {
-  const { edition } = today;
-  const world = today.world;
+function show(today: Today) {
+  const { edition, world } = today;
   const first = edition.day === 1 || edition.weekday === 0;
   const render = () => {
     map.set(world, edition);
@@ -24,22 +25,36 @@ void Promise.all([api.today(), host]).then(([today, reddit]) => {
   const rule = NEW_TODAY[edition.weekday];
   document.querySelector('#splash-rule')!.innerHTML = '';
   const strong = document.createElement('b');
-  strong.textContent = first ? `New valley: ${VALLEY_KINDS[world.valley.kind]}.` : `New today: ${rule.title}.`;
-  document.querySelector('#splash-rule')!.append(strong, ` ${first ? 'Fresh ground, no roads yet.' : rule.text}`);
+  strong.textContent = first ? `New valley · ${rule.title}.` : `New today: ${rule.title}.`;
+  document.querySelector('#splash-rule')!.append(strong, ` ${rule.text}`);
   document.querySelector<HTMLElement>('#splash-preview')!.hidden = !preview;
   const walkers = preview ? today.players - Number(Boolean(today.walk)) : today.players;
-  const best = today.leader !== null && Number.isFinite(today.leader) ? ` · best ${(today.leader / 100).toFixed(2)}s` : '';
-  count.textContent = `${walkers} ${preview ? 'simulated ' : ''}${walkers === 1 ? 'walker' : 'walkers'}${best}`;
-  if (today.closed) expand.textContent = 'View this round';
-  if (today.walk && !today.closed) {
-    expand.textContent = 'Beat your best';
-    count.textContent += ` · your best ${(today.walk.time / 100).toFixed(2)}s`;
+  const leader = today.leader !== null && Number.isFinite(today.leader) ? ` · fastest ${seconds(today.leader)}` : '';
+  count.textContent = `${walkers} ${preview ? 'simulated ' : ''}${walkers === 1 ? 'player' : 'players'} today${leader}`;
+  best.hidden = !today.walk;
+  if (today.walk) {
+    const stars = '★'.repeat(today.walk.stars) + '☆'.repeat(3 - today.walk.stars);
+    best.textContent = `Your best ${seconds(today.walk.time)} ${stars}`;
   }
+  expand.textContent = today.closed ? 'View this round' : today.walk ? 'Beat your best' : 'Play today’s round';
   expand.disabled = false;
-  expand.addEventListener('click', (event) => {
-    if (preview) location.href = `./game.html${location.search}`;
-    else reddit?.requestExpandedMode(event, 'game');
-  });
-}).catch(() => {
-  count.textContent = 'The valley map did not load. Reopen this post to try again.';
+}
+
+// The card stays loaded while the game is open in expanded mode, so it reloads
+// whenever it regains focus (Devvit's signal for returning inline).
+let loading = false;
+async function load() {
+  if (loading) return;
+  loading = true;
+  try { show(await api.today()); }
+  catch { if (expand.disabled) count.textContent = 'The valley map did not load. Reopen this post to try again.'; }
+  finally { loading = false; }
+}
+void load();
+window.addEventListener('focus', () => void load());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
+
+expand.addEventListener('click', async (event) => {
+  if (preview) location.href = `./game.html${location.search}`;
+  else (await host)?.requestExpandedMode(event, 'game');
 });

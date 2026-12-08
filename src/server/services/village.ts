@@ -79,6 +79,7 @@ export function villageService(store: Store, seed: string, now: () => number = D
       // The same round built again (only the version tag differs) keeps its runs.
       const same = JSON.stringify({ ...current.errand, engine: ENGINE }) === JSON.stringify(errand);
       if (!same) writes.push([routesKey(meta.day), undefined], [bestKey(meta.day), undefined], [ghostKey(meta.day), undefined]);
+      console.info(`Wend rebuilt day ${meta.day} with round engine ${ENGINE}${same ? ' (unchanged, runs kept)' : ' (runs cleared)'}`);
       return [next, writes];
     });
   }

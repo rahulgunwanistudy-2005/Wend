@@ -180,6 +180,8 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 7 / 6; backgro
 .splash h1 { font-size: clamp(2.15rem, 8vw, 4.1rem); }
 .splash canvas { max-height: 275px; height: auto; width: auto; max-width: 100%; margin: auto; }
 .splash .splash-plate { background: #e7dcad; }
+.splash-best { margin: 0 0 2px; font: 600 1rem/1.2 var(--sans); color: var(--accent); }
+.splash-controls p { margin: 0; }
 .splash-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 #splash-count { font-size: .86rem; color: var(--secondary); margin: 0; }
 

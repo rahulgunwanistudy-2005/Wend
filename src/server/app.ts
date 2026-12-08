@@ -118,6 +118,9 @@ export function createWendApp(services: Services) {
       return c.json({ error: 'Invalid walk.' }, 400);
     }
     const result = await village(ctx).submit(body.day, ctx.user, body.route, ctx.name);
+    // One line per run, without the player's identity, so live problems can be traced.
+    if ('error' in result) console.info(`Wend run rejected on day ${body.day}: ${result.error}`);
+    else console.info(`Wend run on day ${body.day}: ${result.time} cs, ${result.stars} stars, ${result.improved ? 'new best' : `best stays ${result.walk.time} cs`}, run ${result.walk.tries ?? 1}`);
     return 'error' in result ? c.json(result, 409) : c.json(result);
   });
   app.get('/api/ghosts', async (c) => {

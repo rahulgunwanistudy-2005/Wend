@@ -169,7 +169,8 @@ async function start() {
     } catch (error) {
       panel = 'draw';
       lastSent = '';
-      status(describeError(error));
+      set('instruction', 'Your run was not saved.');
+      status(`${describeError(error)} Undo the last step and finish again to retry.`);
       return;
     }
     void journeys.progress(.5, 'walk');
