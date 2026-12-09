@@ -127,6 +127,31 @@ async function start() {
     show('powers', powers.length > 0);
   }
 
+  // Said over the map, where the player is looking: a door reached before its
+  // parcel was collected, or B reached with work left.
+  function advice(tiles: number[], runner: ReturnType<typeof walk>) {
+    const last = tiles.at(-1);
+    if (tiles.length < 2 || runner.finished || last === undefined) return '';
+    const early = errand.parcels.findIndex((parcel, i) => parcel.to === last && parcel.from !== null && runner.status[i] === 0);
+    if (early >= 0) {
+      const parcel = errand.parcels[early];
+      return `Parcel ${early + 1} isn’t with you yet. Collect it at ${name(parcel.from!)} first, then bring it to ${name(parcel.to)}.`;
+    }
+    if (last !== errand.goal) return '';
+    const left = errand.parcels.map((parcel, i) => runner.status[i] === 2 ? '' : runner.status[i] === 1
+      ? `parcel ${i + 1} is with you, take it to ${name(parcel.to)}`
+      : parcel.from === null ? `parcel ${i + 1} still goes to ${name(parcel.to)}`
+        : `parcel ${i + 1} is waiting at ${name(parcel.from)} for ${name(parcel.to)}`).filter(Boolean);
+    if (left.length === 1) return `Not finished: ${left[0]}. Undo back to fix it, then end at B.`;
+    const doors = errand.parcels.filter((_, i) => runner.status[i] !== 2).map((parcel) => name(parcel.to));
+    return `Not finished: ${left.length} parcels still to deliver (${doors.join(', ')}). Undo back to fix it, then end at B.`;
+  }
+
+  function nudge(text: string) {
+    set('nudge', text);
+    show('nudge', Boolean(text));
+  }
+
   function showBest() {
     set('best', best ? seconds(best.time) : '—');
     element('best').title = best ? `${starText(best.stars)} · ${best.tries ?? 1} ${best.tries === 1 ? 'run' : 'runs'}` : '';
@@ -147,6 +172,7 @@ async function start() {
     }
     set('estimate', seconds(runner.score));
     if (tiles.length > 1) show('rule', false);
+    nudge(advice(tiles, runner));
     const left = errand.parcels.length - runner.delivered;
     const carrying = errand.rules.capacity < errand.parcels.length ? ` Carrying ${runner.carried} of ${errand.rules.capacity}.` : '';
     set('instruction', runner.finished ? 'Locking in your run…' : left
@@ -298,6 +324,7 @@ async function start() {
     show('today-link', moved);
     set('today-link', `Play Day ${today.currentDay}`);
     show('closes', false);
+    nudge('');
     set('instruction', '');
     set('closed-note', `Day ${edition.day} is over. It closed at ${localTime(closesAt(edition.date))} your time (midnight UTC).` +
       (moved ? ` Day ${today.currentDay} is open now.` : '') +
