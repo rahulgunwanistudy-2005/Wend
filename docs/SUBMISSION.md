@@ -107,21 +107,24 @@ Upload in this order from [`docs/gallery`](gallery). Reading the captions alone 
 | `08-valleys.jpg` | Three simulated weeks, three valleys. No layout returns within four months. |
 | `09-end.jpg` | Wend. Find the better way. |
 
-## Video (56.5 seconds)
+## Video (94.5 seconds)
 
-Rebuild with `npm run video` (macOS `say`, ffmpeg and `npx playwright install chromium` once). The video is written to `media/wend-video.mp4` with captions in `media/wend-video.srt` and a thumbnail in `media/wend-thumbnail.jpg`; none are committed. `bash scripts/video/assets.sh` rebuilds the README cover and Rewind GIF.
+Rebuild with `npm run video` (macOS `say` with the free **Ava (Premium)** voice from System Settings → Accessibility → Read & Speak, ffmpeg, and `npx playwright install chromium` once). The video is written to `media/wend-video.mp4` with captions in `media/wend-video.srt` and a thumbnail in `media/wend-thumbnail.jpg`; none are committed. `bash scripts/video/assets.sh` rebuilds the README cover and Rewind GIF.
 
 | On screen | Narration |
 | --- | --- |
-| Title card; Monday's fresh valley fades into the same valley on Sunday | This is Wend, a daily delivery puzzle for Reddit. Every Monday, your subreddit gets a new valley. |
-| The "Opening hours" note is dismissed; a fingertip draws a nearest-first route through Friday's round | Each day brings a round of parcels. Draw one line that delivers them all, in any order you like. |
-| The run locks in by itself at 73.52s, one star; tap Run again | Finish, and your time locks in. Run again as often as you like. Your best counts. |
-| A second route takes the horse, the rope and the clock | Gold medallions are powers: ten seconds off, a fast horse, or a rope across the water. |
-| New best: 36.71s, three stars, #1 on the (simulated) leaderboard | Par stays secret until the day ends. Only a perfect route earns three stars. |
-| Rewind steps Monday to Friday in the same valley | Your walks wear roads into the valley. They stay all week, but the doors move every day. |
-| Results card, 24% → 78% | Every round is built so creative routes win. By Sunday, the obvious plan takes nearly eighty percent longer than par. |
-| Three valleys side by side | The week's leader earns Pathfinder flair. Then a new valley arrives, and no layout returns for four months. |
-| End card with the demo link | Wend. Find the better way. |
+| Title card; Monday's fresh valley fades into the same valley on Sunday | This is Wend, a daily delivery puzzle that lives inside a Reddit post. Every Monday brings a new valley, and every day, a fresh round of parcels. |
+| Friday's round: A and the numbered doors | You start at A. Each numbered door is waiting for a parcel. |
+| The "Gate → Well" chip is ringed | Some parcels must be collected first. The chip shows where to pick it up, and where it goes. |
+| A fingertip draws a nearest-first route | Draw one line, with your finger or mouse. Visit every door, then finish at B. Water, rocks and forest slow you down, so the shortest-looking line is rarely fastest. |
+| The run locks in at 73.52s, one star; tap Run again | Reach B, and your time locks in by itself. No submit button. Seventy-three seconds: one star. Runs are unlimited, and your best counts. So, again. |
+| A second route takes the horse, the rope and the clock | The gold medallions are powers: ten seconds off, a faster horse, and a rope across water and rocks. |
+| New best: 36.71s, three stars | A smarter order, the right powers: thirty-six seconds. That's par, and three stars. |
+| The (simulated) leaderboard opens | Par stays secret until midnight, so nobody can copy it. The leaderboard ranks everyone's best. |
+| Rewind steps Monday to Friday in the same valley | Every walk wears roads into the valley. The roads stay all week, while the doors move daily. |
+| Results card, 24% → 78% | And the week gets harder: pickups, a ferry, slopes, opening hours, a carry limit. By Sunday, the obvious plan takes nearly eighty percent longer than par. |
+| Three valleys side by side | Every run is checked on the server. The week's winner earns Pathfinder flair, then a new valley arrives. |
+| End card with the demo link | Wend. One line, one valley, one community. Find the better way. |
 
 The right-hand caption column carries every line, so the video reads with sound off. Each simulated element is labelled on screen.
 

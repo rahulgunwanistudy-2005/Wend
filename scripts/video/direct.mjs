@@ -68,17 +68,25 @@ const tap = (id) => g().evaluate(async (target) => {
   setTimeout(() => tip.remove(), 400);
 }, id);
 
-// 1 Hook: Monday's fresh valley crossfades to the same valley worn in by Sunday
-setTimeout(() => page.evaluate(() => stage.hookGrow()), 1300);
-await say(1, .35);
-await page.evaluate(() => stage.card('hook', false));
-await page.evaluate((t) => void stage.note('Deliver', t, 'Friday’s round · 5 parcels · simulated walkers'), lines[1]);
-await wait(.4);
+// Ring a control in the game for a moment, without clicking it.
+const pulse = (selector, ms = 1800) => g().evaluate(async ([target, ms]) => {
+  const node = document.querySelector(target);
+  if (!node) return;
+  const b = node.getBoundingClientRect();
+  const ring = document.createElement('div');
+  Object.assign(ring.style, { position: 'fixed', left: `${b.left - 6}px`, top: `${b.top - 6}px`, width: `${b.width + 12}px`,
+    height: `${b.height + 12}px`, borderRadius: '999px', border: '3px solid #913d25', pointerEvents: 'none', zIndex: 9,
+    transition: 'opacity .4s', boxShadow: '0 0 0 6px rgba(145,61,37,.15)' });
+  document.body.append(ring);
+  await new Promise((r) => setTimeout(r, ms));
+  ring.style.opacity = '0';
+  setTimeout(() => ring.remove(), 450);
+}, [selector, ms]);
 
-// Draw a route with a visible fingertip.
-const draw = (tiles, delay = 0) => (async () => {
+// Draw a route with a visible fingertip, spread over `seconds`.
+const draw = (tiles, seconds, delay = 0) => (async () => {
   await wait(delay);
-  await g().evaluate(async (tiles) => {
+  await g().evaluate(async ([tiles, step]) => {
     const c = document.getElementById('map');
     const r = c.getBoundingClientRect();
     c.setPointerCapture = () => {};
@@ -91,63 +99,88 @@ const draw = (tiles, delay = 0) => (async () => {
       c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, ...p })); };
     fire('pointerdown', at(tiles[0]));
     for (let i = 1; i < tiles.length; i++) {
-      fire('pointermove', at(tiles[i])); await new Promise((res) => setTimeout(res, 42));
+      fire('pointermove', at(tiles[i])); await new Promise((res) => setTimeout(res, step));
     }
     fire('pointerup', at(tiles.at(-1)));
     setTimeout(() => { tip.style.opacity = '0'; }, 250);
-  }, tiles);
+  }, [tiles, Math.round(seconds * 1000 / tiles.length)]);
 })();
-const resultShown = () => g().waitForFunction(() => !document.getElementById('result').hidden, null, { timeout: 15000 });
+const resultShown = () => g().waitForFunction(() => !document.getElementById('result').hidden, null, { timeout: 20000 });
+const result = () => g().evaluate(() => ['result-time', 'result-stars', 'result-note'].map((id) => document.getElementById(id).textContent).join(' | '));
 
-// 2 The rule card, then a plain nearest-first route
-setTimeout(() => void tap('rule-close'), 1300);
-const first = draw(plain, 1.9);
-await say(2, .1);
+// 1–2 Hook: Monday's fresh valley crossfades to the same valley worn in by Sunday
+setTimeout(() => page.evaluate(() => stage.hookGrow()), 1600);
+await say(1, .25);
+await say(2, .4);
+await page.evaluate(() => stage.card('hook', false));
+
+// 3 The map: A and the numbered doors
+await page.evaluate((t) => void stage.note('How to play', t, 'Friday’s round · 5 parcels'), lines[2]);
+setTimeout(() => void tap('rule-close'), 600);
+await say(3, .15);
+
+// 4 Pickups: ring the first chip that has to be collected
+await page.evaluate((t) => void stage.note('Pickups', t, 'A chip like “Gate → Well”: collect at Gate, then deliver to Well.'), lines[3]);
+setTimeout(() => void pulse('.chip.waiting-pickup', Math.round(durations[3] * 900)), 300);
+await say(4, .15);
+
+// 5–6 Draw a plain nearest-first route while the rules are explained
+await page.evaluate((t) => void stage.note('Draw', t, 'One line. Every door, then B.'), lines[4]);
+const first = draw(plain, durations[4] + durations[5] - .4, .3);
+await say(5, .15);
+await page.evaluate((t) => void stage.note('Terrain', t, 'Roads are quick. Water, rock and forest cost time.'), lines[5]);
+await say(6, .1);
 await first;
 await resultShown();
+console.log('first run:', await result());
 
-// 3 It locks in by itself; run again
-await page.evaluate((t) => void stage.note('Locked in', t, 'No Walk button. Every finished run counts; the faster one is kept.'), lines[2]);
-setTimeout(() => void tap('again'), Math.round(durations[2] * 780));
-await say(3, .1);
+// 7–8 It locks in by itself; run again
+await page.evaluate((t) => void stage.note('Locked in', t, 'Every finished run counts. The faster one is kept.'), lines[6]);
+await say(7, .2);
+await page.evaluate((t) => void stage.note('Run again', t, 'Unlimited runs. Your best stands.'), lines[7]);
+setTimeout(() => void tap('again'), Math.round(durations[7] * 820));
+await say(8, .15);
 
-// 4 Powers: the best route takes the horse, the rope and the clock
-await page.evaluate((t) => void stage.note('Powers', t, 'Clock · 10s off\nHorse · every later step 40% faster\nRope · cross water and rocks'), lines[3]);
-const second = draw(best, .2);
-await say(4, .1);
+// 9–10 Powers: the best route takes the horse, the rope and the clock
+await page.evaluate((t) => void stage.note('Powers', t, 'Clock · 10s off\nHorse · every later step 40% faster\nRope · cross water and rocks'), lines[8]);
+const second = draw(best, durations[8] - .3, .2);
+await say(9, .1);
 await second;
 await resultShown();
+console.log('second run:', await result());
+await page.evaluate((t) => void stage.note('Par', t, 'Three stars only at par.'), lines[9]);
+await say(10, .3);
 
-// 5 New best, three stars
-await page.evaluate((t) => void stage.note('Par', t, 'Par and the best route are shown when the day closes. Leaderboard walkers here are simulated.'), lines[4]);
-setTimeout(() => void tap('show-board'), Math.round(durations[4] * 450));
-await say(5, 1.1);
+// 11 Secret par and the leaderboard
+await page.evaluate((t) => void stage.note('Fair play', t, 'Par and the best route appear when the day closes. Leaderboard walkers here are simulated.'), lines[10]);
+setTimeout(() => void tap('show-board'), Math.round(durations[10] * 500));
+await say(11, .5);
 
-// 6 Roads stay, doors move: Rewind Monday to Friday of this valley
-await page.evaluate((t) => void stage.note('All week', t, 'Rewind · Elderdale, Monday to Friday · simulated'), lines[5]);
+// 12 Roads stay, doors move: Rewind Monday to Friday of this valley
+await page.evaluate((t) => void stage.note('All week', t, 'Rewind · Monday to Friday of one valley · simulated'), lines[11]);
 await g().evaluate(() => document.getElementById('rewind').click());
 await wait(.2);
 const scrub = g().evaluate(async (ms) => {
   const s = document.getElementById('archive-day');
   for (let d = 14; d <= 18; d++) { s.value = String(d); s.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, ms)); }
-}, Math.round((durations[5] + .2) * 1000 / 5));
-await say(6, .35);
+}, Math.round((durations[11] + .2) * 1000 / 5));
+await say(12, .35);
 await scrub;
 
-// 7 Results
+// 13 Difficulty results
 await page.evaluate(() => stage.card('results', true));
 await wait(.35);
-await say(7, .45);
+await say(13, .45);
 
-// 8 Valleys
+// 14 Fairness, flair and the next valley
 await page.evaluate(() => { stage.card('villages', true); stage.card('results', false); });
 await wait(.25);
-await say(8, .45);
+await say(14, .45);
 
-// 9 End
+// 15 End
 await page.evaluate(() => { stage.card('end', true); stage.card('villages', false); });
 await wait(.3);
-await say(9, 1.6);
+await say(15, 1.8);
 
 const end = Date.now() / 1000 - t0;
 await cdp.send('Page.stopScreencast');

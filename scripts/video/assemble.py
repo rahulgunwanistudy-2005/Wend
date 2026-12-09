@@ -25,3 +25,13 @@ cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i',
        '-profile:v', 'high', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', '-t', f'{end:.3f}', out]
 subprocess.run(cmd, check=True, cwd=R)
 print(out)
+
+# Subtitles from the narration cues, next to the video.
+def stamp(t):
+    ms = int(round(t * 1000)); h, ms = divmod(ms, 3600000); m, ms = divmod(ms, 60000); s, ms = divmod(ms, 1000)
+    return f'{h:02}:{m:02}:{s:02},{ms:03}'
+lines = open(f'{R}/vo/lines.txt').read().strip().split('\n')
+spans = {int(a): float(b) for a, b in (l.split() for l in open(f'{R}/vo/durations.txt').read().strip().split('\n'))}
+with open(os.path.splitext(out)[0] + '.srt', 'w') as f:
+    for n, c in enumerate(cues, 1):
+        f.write(f"{n}\n{stamp(c['at'])} --> {stamp(c['at'] + spans[c['line']])}\n{lines[c['line'] - 1]}\n\n")

@@ -50,7 +50,7 @@ npm run simulate -- --days 21 --players 30
 
 `npm run preview` builds the standalone demo into `dist/preview`. Add `?days=1` to `?days=40` or `?seed=any-name` to the demo URL to open another day or village. `npm run video` records the sub-60-second video from the demo (see [SUBMISSION.md](docs/SUBMISSION.md)). `render.yaml` deploys the demo to Render. The demo stores your best run and sound setting in local browser storage and makes no network requests.
 
-`npm test` runs 26 tests: engine unit tests (calendar, valley rotation with no repeat inside 16 weeks across two years, step costs, ferry encoding, deliveries, waits, carry limits, each power's effect, exact par for every weekday), fast-check properties (800 random delivery routes that also pick up powers, none beat par; corrupted routes are always rejected), and Hono route tests against an in-memory Redis double (par and routes hidden while the day is open, auto-locked runs that keep the best, leaderboards and ties, the Monday rollover with Pathfinder credit, idempotent nightly resets and Reddit write recovery).
+`npm test` runs 27 tests: engine unit tests (calendar, valley rotation with no repeat inside 16 weeks across two years, step costs, ferry encoding, deliveries, waits, carry limits, each power's effect, exact par for every weekday), fast-check properties (800 random delivery routes that also pick up powers, none beat par; corrupted routes are always rejected), and Hono route tests against an in-memory Redis double (par and routes hidden while the day is open, auto-locked runs that keep the best, leaderboards and ties, the Monday rollover with Pathfinder credit, idempotent nightly resets and Reddit write recovery).
 
 ## Install and moderate on Reddit
 
