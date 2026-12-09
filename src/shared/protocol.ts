@@ -15,6 +15,14 @@ export interface Today {
   naming: string | null;
   todayPost: string | null;
   closed: boolean;
+  // Which round this is: the community's own, or the one all of Reddit shares.
+  round?: 'local' | 'reddit';
+}
+
+export interface RedditRound {
+  available: boolean;
+  day?: number;
+  players?: number;
 }
 
 export interface Leader {

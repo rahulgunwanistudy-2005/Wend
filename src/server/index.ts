@@ -23,6 +23,7 @@ const app = createWendApp({
     day: typeof context.postData?.day === 'number' ? context.postData.day : undefined,
   }),
   store: () => redisStore(redis),
+  sharedStore: () => redisStore(redis.global),
   reddit: {
     async createPost(title, day) {
       const { permalink } = await reddit.submitCustomPost({
