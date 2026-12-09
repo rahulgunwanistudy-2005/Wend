@@ -8,6 +8,7 @@ import { VALLEY_KINDS, generateWorld, shortName } from '../../shared/engine/terr
 import type { Edition, Stats, Walk, World } from '../../shared/engine/types';
 import type { Attempt, Ghosts, Leader } from '../../shared/protocol';
 import { api, navigate, preview } from './api';
+import { closesAt, closesIn, localTime } from './clock';
 import { sounds } from './audio';
 import { bindRoute, type Drawing } from './input';
 import { journeys } from './journeys';
@@ -293,10 +294,15 @@ async function start() {
   function presentClosed() {
     panel = 'closed';
     show('closed');
-    show('today-link', Boolean(today.todayPost) && today.currentDay !== edition.day);
+    const moved = Boolean(today.todayPost) && today.currentDay !== edition.day;
+    show('today-link', moved);
+    set('today-link', `Play Day ${today.currentDay}`);
+    show('closes', false);
     set('instruction', '');
-    set('closed-note', `This round has closed. Par was ${errand.par ? seconds(errand.par) : '—'}.` +
-      (best ? ` Your best was ${seconds(best.time)} ${starText(best.stars)}.` : ''));
+    set('closed-note', `Day ${edition.day} is over. It closed at ${localTime(closesAt(edition.date))} your time (midnight UTC).` +
+      (moved ? ` Day ${today.currentDay} is open now.` : '') +
+      ` Day ${edition.day}’s par was ${errand.par ? seconds(errand.par) : '—'}` +
+      (best ? `, and your best was ${seconds(best.time)} ${starText(best.stars)}.` : '.'));
     marks = { route: best ? decodeRoute(best.route) : undefined, status: errand.parcels.map(() => 2) };
     map.draw(marks);
   }
@@ -393,7 +399,18 @@ async function start() {
     presentClosed();
   } else if (!today.signedIn) {
     set('instruction', 'Sign in to Reddit to play today’s round.');
-  } else {
+  }
+  if (!today.closed && !preview) {
+    const tick = () => {
+      set('closes', Date.now() >= closesAt(edition.date)
+        ? 'This round has just closed. Reopen the post to see how it ended and play the next one.'
+        : closesIn(edition.date));
+    };
+    show('closes');
+    tick();
+    setInterval(tick, 30_000);
+  }
+  if (!today.closed && today.signedIn) {
     show('tools');
     drawing = bindRoute(canvas, board, task, () => panel === 'draw', (stopped) => {
       void journeys.start();

@@ -1,7 +1,7 @@
 import { WEEKDAYS } from '../shared/engine/calendar';
 import { NEW_TODAY } from '../shared/engine/errand';
 import type { Today } from '../shared/protocol';
-import { api, host, preview } from './game/api';
+import { api, host, navigate, preview } from './game/api';
 import { createMap } from './game/render';
 
 const expand = document.querySelector<HTMLButtonElement>('#expand')!;
@@ -36,13 +36,16 @@ function show(today: Today) {
     const stars = '★'.repeat(today.walk.stars) + '☆'.repeat(3 - today.walk.stars);
     best.textContent = `Your best ${seconds(today.walk.time)} ${stars}`;
   }
-  expand.textContent = today.closed ? 'View this round' : today.walk ? 'Beat your best' : 'Play today’s round';
+  moved = today.closed && today.currentDay !== edition.day && today.todayPost ? today.todayPost : '';
+  if (today.closed) count.textContent = `Day ${edition.day} is over${moved ? ` · Day ${today.currentDay} is open now` : ''}`;
+  expand.textContent = moved ? `Play Day ${today.currentDay}` : today.closed ? 'See how this round ended' : today.walk ? 'Beat your best' : 'Play today’s round';
   expand.disabled = false;
 }
 
 // The card stays loaded while the game is open in expanded mode, so it reloads
 // whenever it regains focus (Devvit's signal for returning inline).
 let loading = false;
+let moved = '';
 async function load() {
   if (loading) return;
   loading = true;
@@ -55,6 +58,7 @@ window.addEventListener('focus', () => void load());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
 
 expand.addEventListener('click', async (event) => {
-  if (preview) location.href = `./game.html${location.search}`;
+  if (moved) void navigate(moved);
+  else if (preview) location.href = `./game.html${location.search}`;
   else (await host)?.requestExpandedMode(event, 'game');
 });
