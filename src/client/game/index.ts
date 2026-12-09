@@ -7,7 +7,7 @@ import { unpack } from '../../shared/engine/snapshot';
 import { VALLEY_KINDS, generateWorld, shortName } from '../../shared/engine/terrain';
 import type { Edition, Stats, Walk, World } from '../../shared/engine/types';
 import type { Attempt, Ghosts, Leader } from '../../shared/protocol';
-import { api, navigate, openRound, preview, sharedRound } from './api';
+import { api, navigate, preview } from './api';
 import { closesAt, closesIn, localTime } from './clock';
 import { sounds } from './audio';
 import { bindRoute, type Drawing } from './input';
@@ -90,7 +90,7 @@ async function start() {
   function drawEdition(next: Edition, nextWorld: World = world) {
     map.set(nextWorld, next);
     map.draw(marks);
-    set('title', `${sharedRound ? 'All of Reddit · ' : ''}${WEEKDAYS[next.weekday]} · Day ${next.day} · ${nextWorld.name}`);
+    set('title', `${WEEKDAYS[next.weekday]} · Day ${next.day} · ${nextWorld.name}`);
     canvas.setAttribute('aria-label', `${VALLEY_KINDS[nextWorld.valley.kind]} map of ${nextWorld.name}.`);
   }
 
@@ -220,7 +220,7 @@ async function start() {
     void journeys.end(attempt.stars);
     try {
       reveal = await api.ghosts();
-      const rank = reveal.rank ? ` You are #${reveal.rank} of ${reveal.walkers} ${sharedRound ? 'across Reddit ' : ''}today.` : '';
+      const rank = reveal.rank ? ` You are #${reveal.rank} of ${reveal.walkers} today.` : '';
       set('result-note', `${verdict}${rank} ${starNote(attempt.stars)}`);
       renderBoard();
     } catch { /* The leaderboard can load later. */ }
@@ -256,7 +256,7 @@ async function start() {
       ? 'Best run per player. Ties go to whoever set the time first.'
       : 'Up to 100 points a day for your best run. The week’s leader earns Pathfinder flair.');
     const credit = stats.pathfinders ? 'Wear Pathfinder flair' : stats.trails ? 'Wear Trailblazer flair' : stats.names ? 'Wear Lanewright flair' : '';
-    show('flair', !preview && !sharedRound && Boolean(credit));
+    show('flair', !preview && Boolean(credit));
     set('flair', credit);
   }
 
@@ -320,7 +320,7 @@ async function start() {
   function presentClosed() {
     panel = 'closed';
     show('closed');
-    const moved = (sharedRound || Boolean(today.todayPost)) && today.currentDay !== edition.day;
+    const moved = Boolean(today.todayPost) && today.currentDay !== edition.day;
     show('today-link', moved);
     set('today-link', `Play Day ${today.currentDay}`);
     show('closes', false);
@@ -373,10 +373,7 @@ async function start() {
   button('show-board').addEventListener('click', () => void toggleBoard());
   button('clear').addEventListener('click', () => { if (panel === 'draw') { drawing?.reset(); status(); } });
   button('undo').addEventListener('click', () => { if (panel === 'draw') { drawing?.undo(); status(); } });
-  button('today-link').addEventListener('click', () => {
-    if (sharedRound) openRound(true);
-    else if (today.todayPost) void navigate(today.todayPost);
-  });
+  button('today-link').addEventListener('click', () => { if (today.todayPost) void navigate(today.todayPost); });
   let bestShown = false;
   button('show-best').addEventListener('click', () => {
     bestShown = !bestShown;
@@ -440,47 +437,6 @@ async function start() {
     tick();
     setInterval(tick, 30_000);
   }
-  // The round all of Reddit shares: a way across from either side, and on the
-  // shared side, yesterday's results once that day has closed.
-  if (!preview) {
-    if (sharedRound) {
-      set('switch-round', '← Back to this community’s round');
-      show('switch-round');
-      if (today.currentDay > 1) void showYesterday(today.currentDay - 1);
-    } else {
-      void api.redditRound().then((info) => {
-        if (!info.available) return;
-        const players = info.players ? ` · ${info.players} playing` : '';
-        set('switch-round', `Play the all-Reddit round${players} →`);
-        show('switch-round');
-      }).catch(() => undefined);
-    }
-    button('switch-round').addEventListener('click', () => openRound(!sharedRound));
-  }
-
-  async function showYesterday(day: number) {
-    try {
-      const results = await api.ghosts(day);
-      const list = element('yesterday-board');
-      list.replaceChildren(...results.leaders.map((row) => {
-        const item = document.createElement('li');
-        if (row.you) item.className = 'you';
-        const who = document.createElement('span');
-        who.textContent = `u/${row.name}`;
-        const score = document.createElement('span');
-        score.className = 'score';
-        score.textContent = `${seconds(row.time)} ${'★'.repeat(row.stars)}`;
-        item.append(who, score);
-        return item;
-      }));
-      set('yesterday-title', `Day ${day} across Reddit`);
-      set('yesterday-note', results.walkers
-        ? `${results.walkers} ${results.walkers === 1 ? 'player' : 'players'}. Par was ${seconds(results.par)}.${results.rank ? ` You placed #${results.rank}.` : ''}`
-        : `No one finished Day ${day}. Par was ${seconds(results.par)}.`);
-      show('yesterday');
-    } catch { /* Yesterday's board is a bonus; today's round still plays. */ }
-  }
-
   if (!today.closed && today.signedIn) {
     show('tools');
     drawing = bindRoute(canvas, board, task, () => panel === 'draw', (stopped) => {

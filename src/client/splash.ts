@@ -1,13 +1,12 @@
 import { WEEKDAYS } from '../shared/engine/calendar';
 import { NEW_TODAY } from '../shared/engine/errand';
 import type { Today } from '../shared/protocol';
-import { api, chooseRound, host, navigate, preview } from './game/api';
+import { api, host, navigate, preview } from './game/api';
 import { createMap } from './game/render';
 
 const expand = document.querySelector<HTMLButtonElement>('#expand')!;
 const count = document.querySelector<HTMLElement>('#splash-count')!;
 const best = document.querySelector<HTMLElement>('#splash-best')!;
-const shared = document.querySelector<HTMLButtonElement>('#reddit-round')!;
 const map = createMap(document.querySelector<HTMLCanvasElement>('#splash-map')!);
 const seconds = (centiseconds: number) => `${(centiseconds / 100).toFixed(2)}s`;
 
@@ -55,21 +54,10 @@ async function load() {
   finally { loading = false; }
 }
 void load();
-void api.redditRound().then((info) => {
-  if (!info.available) return;
-  shared.textContent = info.players ? `All of Reddit · ${info.players} playing` : 'All of Reddit';
-  shared.title = 'One round for everyone on Reddit, with a Reddit-wide leaderboard';
-  shared.hidden = false;
-}).catch(() => undefined);
-shared.addEventListener('click', async (event) => {
-  chooseRound(true);
-  (await host)?.requestExpandedMode(event, 'game');
-});
 window.addEventListener('focus', () => void load());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
 
 expand.addEventListener('click', async (event) => {
-  chooseRound(false);
   if (moved) void navigate(moved);
   else if (preview) location.href = `./game.html${location.search}`;
   else (await host)?.requestExpandedMode(event, 'game');

@@ -16,7 +16,6 @@ function fixture() {
     seed, community: 'wendtest', user: 't2_a', name: 'alder',
   };
   const store = memoryStore();
-  const shared = memoryStore();
   const reddit = {
     createPost: vi.fn(async (_title: string, day: number) => `/r/wendtest/comments/post${day}/`),
     findPost: vi.fn<() => Promise<string | undefined>>().mockResolvedValue(undefined),
@@ -26,7 +25,7 @@ function fixture() {
     share: vi.fn<(text: string) => Promise<string>>().mockResolvedValue('/r/wendtest/comments/post1/test/share/'),
     flair: vi.fn(async () => {}),
   };
-  const app = createWendApp({ context: () => ctx, store: () => store, sharedStore: () => shared, reddit, now: () => time });
+  const app = createWendApp({ context: () => ctx, store: () => store, reddit, now: () => time });
   const get = (url: string) => app.request(url);
   const post = (url: string, data?: unknown) => app.request(url, {
     method: 'POST', headers: { 'content-type': 'application/json' },
@@ -49,7 +48,7 @@ function fixture() {
   }
   const as = (user: string, name: string) => { ctx.user = user; ctx.name = name; };
   return {
-    ctx, reddit, get, post, today, ghosts, parRoute, slowRoute, as, store, shared,
+    ctx, reddit, get, post, today, ghosts, parRoute, slowRoute, as, store,
     tomorrow() { time += 86_400_000; },
     later(ms: number) { time += ms; },
   };
@@ -106,39 +105,6 @@ describe('Wend app', () => {
     const board = await ghosts();
     expect(board).toMatchObject({ par: 0, best: '', leader: null, people: [], heat: '' });
     expect(board.leaders).toHaveLength(1);
-  });
-
-  it('runs one all-Reddit round that players from every community share', async () => {
-    const { ctx, get, post, parRoute, slowRoute, as, tomorrow, reddit } = fixture();
-    const sharedToday = async (): Promise<Today> => (await get('/api/today?round=reddit')).json();
-    const local = await (await get('/api/today')).json() as Today;
-    const round = await sharedToday();
-    expect(round.round).toBe('reddit');
-    expect(round.edition.day).toBe(1);
-    expect(round.world.name).not.toBe(local.world.name);
-    expect(await (await get('/api/reddit-round')).json()).toMatchObject({ available: true, day: 1, players: 0 });
-    // Someone from another subreddit, with its own seed, gets the very same round.
-    Object.assign(ctx, { seed: 't5_elsewhere', community: 'elsewhere' });
-    as('t2_b', 'birch');
-    expect((await sharedToday()).edition.errand).toEqual(round.edition.errand);
-    await post('/api/walk?round=reddit', { day: 1, route: parRoute(round) });
-    Object.assign(ctx, { seed: 't5_wendtest', community: 'wendtest' });
-    as('t2_a', 'alder');
-    await post('/api/walk?round=reddit', { day: 1, route: slowRoute(round) });
-    const board = await (await get('/api/ghosts?round=reddit')).json() as Ghosts;
-    expect(board.leaders.map(({ name }) => name)).toEqual(['birch · r/elsewhere', 'alder · r/wendtest']);
-    expect(board.par).toBe(0);
-    // The community's own round is untouched, and the shared round makes no posts.
-    expect((await (await get('/api/today')).json() as Today).walk).toBeNull();
-    const posts = reddit.createPost.mock.calls.length;
-    tomorrow();
-    const next = await sharedToday();
-    expect(next.edition.day).toBe(2);
-    expect(reddit.createPost.mock.calls.length).toBe(posts);
-    const yesterday = await (await get('/api/ghosts?round=reddit&day=1')).json() as Ghosts;
-    expect(yesterday.par).toBeGreaterThan(0);
-    expect(yesterday.leaders[0]).toMatchObject({ name: 'birch · r/elsewhere', stars: 3 });
-    expect(yesterday.rank).toBe(2);
   });
 
   it('rebuilds a round left open by an older version, clearing runs that no longer fit it', async () => {

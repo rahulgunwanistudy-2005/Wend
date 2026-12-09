@@ -9,8 +9,6 @@ import { publicEdition, villageService } from './services/village';
 
 interface AppContext {
   seed: string;
-  // Set for the all-Reddit round: its own seed, shared storage, no posts.
-  shared?: Store;
   user?: string;
   name?: string;
   day?: number;
@@ -30,44 +28,17 @@ export interface RedditActions {
 interface Services {
   context(): AppContext;
   store(): Store;
-  // Storage every installation shares (Devvit's global Redis), for the all-Reddit round.
-  sharedStore?: () => Store;
   reddit: RedditActions;
   now?: () => number;
 }
 
 const postScope = (day: number) => `post:${day}`;
-// One valley and one daily round for everyone, whichever community they play from.
-export const REDDIT_SEED = 'wend:all-of-reddit';
 const laneScope = (id: string) => `lane:${id}`;
 
 export function createWendApp(services: Services) {
   const app = new Hono();
   const { reddit } = services;
-  const village = (ctx: AppContext) => villageService(ctx.shared ?? services.store(), ctx.seed, services.now);
-
-  // The all-Reddit round when the request asks for it (?round=reddit), else this community's.
-  function contextOf(c: { req: { query(name: string): string | undefined } }): AppContext {
-    const ctx = services.context();
-    if (c.req.query('round') !== 'reddit') return ctx;
-    if (!services.sharedStore) throw new Error('The all-Reddit round is unavailable here');
-    const day = Number(c.req.query('day'));
-    return {
-      ...ctx, seed: REDDIT_SEED, shared: services.sharedStore(), day: Number.isSafeInteger(day) && day > 0 ? day : undefined,
-      name: ctx.name && `${ctx.name} · r/${ctx.community}`,
-    };
-  }
-
-  // Every installation's scheduler and every visit can settle the shared round;
-  // settling is idempotent, so whichever comes first after midnight does it.
-  async function settleShared(ctx: AppContext) {
-    const service = village(ctx);
-    const current = await service.init();
-    if (!service.closed(current)) return false;
-    const advanced = await service.advance(async () => []);
-    if (advanced) console.info('Wend settled the all-Reddit round');
-    return advanced;
-  }
+  const village = (ctx: AppContext) => villageService(services.store(), ctx.seed, services.now);
 
   async function selectToday(ctx: AppContext, useCurrent = false) {
     const service = village(ctx);
@@ -79,7 +50,6 @@ export function createWendApp(services: Services) {
   }
 
   async function getToday(ctx: AppContext): Promise<Today | undefined> {
-    if (ctx.shared) await settleShared(ctx);
     const data = await selectToday(ctx);
     if (!data) return;
     const { service, current, edition } = data;
@@ -94,8 +64,7 @@ export function createWendApp(services: Services) {
       seed: ctx.seed, edition: publicEdition(edition, closed), world: service.worldOf(edition),
       currentDay: current.day, players, leader,
       walk, stats, signedIn: Boolean(ctx.user), naming: threads.find(Boolean) ?? null, closed,
-      todayPost: ctx.shared ? null : todayPost ?? `/r/${ctx.community}`,
-      round: ctx.shared ? 'reddit' : 'local',
+      todayPost: todayPost ?? `/r/${ctx.community}`,
     };
   }
 
@@ -135,11 +104,11 @@ export function createWendApp(services: Services) {
     c.header('Cache-Control', 'no-store');
   });
   app.get('/api/today', async (c) => {
-    const data = await getToday(contextOf(c));
+    const data = await getToday(services.context());
     return data ? c.json(data) : c.json({ error: 'This edition is unavailable.' }, 404);
   });
   app.post('/api/walk', async (c) => {
-    const ctx = contextOf(c);
+    const ctx = services.context();
     if (!ctx.user) return c.json({ error: 'Sign in to record your walk.' }, 401);
     let body: { day?: unknown; route?: unknown } | null;
     try { body = await c.req.json(); } catch { return c.json({ error: 'Invalid walk.' }, 400); }
@@ -155,7 +124,7 @@ export function createWendApp(services: Services) {
     return 'error' in result ? c.json(result, 409) : c.json(result);
   });
   app.get('/api/ghosts', async (c) => {
-    const ctx = contextOf(c);
+    const ctx = services.context();
     const data = await selectToday(ctx);
     if (!data) return c.json({ error: 'This edition is unavailable.' }, 404);
     const walk = await data.service.walk(data.edition.day, ctx.user);
@@ -166,7 +135,7 @@ export function createWendApp(services: Services) {
   app.get('/api/rewind', async (c) => {
     const day = Number(c.req.query('day'));
     if (!Number.isSafeInteger(day) || day < 1) return c.json({ error: 'Choose an edition.' }, 400);
-    const ctx = contextOf(c);
+    const ctx = services.context();
     const service = village(ctx);
     const [edition, current] = await Promise.all([service.edition(day), service.init()]);
     if (!edition) return c.json({ error: 'This edition is unavailable.' }, 404);
@@ -174,7 +143,7 @@ export function createWendApp(services: Services) {
     return c.json(publicEdition(edition, !open));
   });
   app.post('/api/share', async (c) => {
-    const ctx = contextOf(c);
+    const ctx = services.context();
     const data = await selectToday(ctx);
     if (!ctx.user || !data) return c.json({ error: 'Sign in to share a walk.' }, 401);
     const walk = await data.service.walk(data.edition.day, ctx.user);
@@ -182,13 +151,13 @@ export function createWendApp(services: Services) {
     const { errand } = data.edition;
     const verdict = walk.stars === 3 ? ', matching par' : '';
     const tries = walk.tries && walk.tries > 1 ? ` in ${walk.tries} runs` : '';
-    const text = `Wend${ctx.shared ? ' · All of Reddit' : ''} · ${WEEKDAYS[data.edition.weekday]} in ${data.service.worldOf(data.edition).name}\n\n` +
+    const text = `Wend · ${WEEKDAYS[data.edition.weekday]} in ${data.service.worldOf(data.edition).name}\n\n` +
       `${'📦'.repeat(errand.parcels.length)} ${'★'.repeat(walk.stars)}${'☆'.repeat(3 - walk.stars)} ${(walk.time / 100).toFixed(2)}s${verdict}${tries}.`;
     const url = await data.service.publishOnce(`share:${data.edition.day}:${ctx.user}`, () => reddit.share(text));
     return url ? c.json({ url }) : c.json({ error: 'This comment is awaiting confirmation.' }, 409);
   });
   app.post('/api/flair', async (c) => {
-    const ctx = contextOf(c);
+    const ctx = services.context();
     if (!ctx.user) return c.json({ error: 'Sign in to wear a flair.' }, 401);
     const stats = await village(ctx).stats(ctx.user);
     const text = stats.pathfinders ? 'Pathfinder of the week' : stats.trails ? 'Trailblazer' : stats.names ? 'Lanewright' : '';
@@ -209,25 +178,7 @@ export function createWendApp(services: Services) {
     if (data) await publish(data.service, data.edition);
     return c.json({ ok: true });
   });
-  app.get('/api/reddit-round', async (c) => {
-    // Whether the shared round works on this install, and how many play it today.
-    if (!services.sharedStore) return c.json({ available: false });
-    try {
-      const ctx = contextOf({ req: { query: (name: string) => name === 'round' ? 'reddit' : undefined } });
-      await settleShared(ctx);
-      const service = village(ctx);
-      const current = await service.init();
-      return c.json({ available: true, day: current.day, players: await service.players(current.day) });
-    } catch (error) {
-      console.info(`Wend all-Reddit round unavailable: ${error instanceof Error ? error.message : 'unknown error'}`);
-      return c.json({ available: false });
-    }
-  });
   app.post('/internal/cron/reset', async (c) => {
-    if (services.sharedStore) {
-      try { await settleShared(contextOf({ req: { query: (name: string) => name === 'round' ? 'reddit' : undefined } })); }
-      catch (error) { console.info(`Wend all-Reddit round not settled: ${error instanceof Error ? error.message : 'unknown error'}`); }
-    }
     const post = await reset(services.context());
     return c.json({ ok: true, post: post ?? null });
   });
